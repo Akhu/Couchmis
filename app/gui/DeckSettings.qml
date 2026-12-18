@@ -1,6 +1,7 @@
 import QtQuick 2.12
 import QtQuick.Controls 2.5
 import StreamingPreferences 1.0
+import SdlGamepadKeyNavigation 1.0
 import Vibemis.Redesign 1.0
 
 Column {
@@ -12,18 +13,25 @@ Column {
     property bool tv: false
     property string prefix: tv ? "tv" : "portable"
     property string target: config.useTV ? "tv" : "portable"
-    property var labels: [qsTr("Mode"), qsTr("Reconnect on display change"), qsTr("Edit profile"),
-                          qsTr("Resolution"), qsTr("Frame rate"), qsTr("Bitrate"), qsTr("Local session logs")]
-    property var modes: [qsTr("Automatic"), qsTr("Handheld"), "TV", qsTr("Standard video settings")]
-    property var toggle: [qsTr("Off"), qsTr("On")]
-    property var values: [modes[config.mode], toggle[config.reconnect], tv ? "TV" : qsTr("Handheld"),
-                          config.sizes[config[prefix+"Size"]], config.rates[config[prefix+"Rate"]] + " fps",
-                          config[prefix+"Mbps"] + " Mbps", toggle[config.logging]]
+    readonly property var labels: tv ?
+        [qsTr("Display profile"), qsTr("Reconnect on display change"), qsTr("TV resolution"), qsTr("TV frame rate"), qsTr("TV bitrate")] :
+        [qsTr("Display profile"), qsTr("Handheld resolution"), qsTr("Handheld frame rate"), qsTr("Handheld bitrate"), qsTr("Local session logs")]
+    readonly property var modes: [qsTr("Automatic"), qsTr("Handheld"), qsTr("Always TV"), qsTr("Standard video settings")]
+    readonly property var toggle: [qsTr("Off"), qsTr("On")]
+    readonly property var keys: tv ? ["mode","reconnect","tvSize","tvRate","tvMbps"] :
+                                     ["mode","portableSize","portableRate","portableMbps","logging"]
+    function value(key) {
+        if (key === "mode") return modes[config.mode]
+        if (key === "reconnect" || key === "logging") return toggle[config[key]]
+        if (key === prefix+"Size") return config.sizes[config[key]]
+        if (key === prefix+"Rate") return config.rates[config[key]] + " fps"
+        return config[key] + " Mbps"
+    }
     function change(i, delta) {
-        if (i === 2) { tv = !tv; return }
-        var key = ["mode","reconnect","",prefix+"Size",prefix+"Rate",prefix+"Mbps","logging"][i]
-        var limit = [4,2,0,config.sizes.length,config.rates.length,0,2][i]
-        var n = i === 5 ? Math.max(5,Math.min(150,config[key]+delta*5)) : (config[key]+limit+delta)%limit
+        var key = keys[i]
+        var limit = key === "mode" ? modes.length : key === prefix+"Size" ? config.sizes.length :
+                    key === prefix+"Rate" ? config.rates.length : 2
+        var n = key === prefix+"Mbps" ? Math.max(5,Math.min(150,config[key]+delta*5)) : (config[key]+limit+delta)%limit
         if (StreamingPreferences.setDeckValue(key,n)) config = StreamingPreferences.deckSettings()
     }
     Timer {
@@ -33,26 +41,26 @@ Column {
         triggeredOnStart: true
         onTriggered: {
             panel.config = StreamingPreferences.deckSettings()
-            panel.link = StreamingPreferences.deckNetwork()
+            if (!panel.tv) panel.link = StreamingPreferences.deckNetwork()
         }
     }
     Text {
         color: VbTokens.accent
         font.pixelSize: 18
         text: (config.external ? qsTr("External display") : qsTr("Internal display")) + "   →   " +
-              (config.mode === 3 ? modes[3] : modes[config.useTV ? 2 : 1] + "   ·   " +
+              (config.mode === 3 ? modes[3] : (config.useTV ? "TV" : modes[1]) + "   ·   " +
                config.sizes[config[target+"Size"]] + "   ·   " + config.rates[config[target+"Rate"]] +
                " fps   ·   " + config[target+"Mbps"] + " Mbps")
     }
     Repeater {
         id: rows
-        model: 7
+        model: panel.keys.length
         delegate: Button {
             id: row
             width: panel.width
             height: 45
             activeFocusOnTab: true
-            Accessible.name: panel.labels[index] + " " + panel.values[index]
+            Accessible.name: panel.labels[index] + " " + panel.value(panel.keys[index])
             onClicked: panel.change(index,1)
             background: Rectangle {
                 radius: 8
@@ -72,7 +80,7 @@ Column {
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.right: parent.right
                     anchors.rightMargin: 10
-                    text: "‹   " + panel.values[index] + "   ›"
+                    text: "‹   " + panel.value(panel.keys[index]) + "   ›"
                     color: VbTokens.accent
                     font.pixelSize: 18
                 }
@@ -83,13 +91,46 @@ Column {
                 else if (k === Qt.Key_Escape || k === Qt.Key_Back) panel.back()
                 else if ([Qt.Key_Up,Qt.Key_Down,Qt.Key_Tab,Qt.Key_Backtab].indexOf(k) >= 0) {
                     var up = k === Qt.Key_Up || k === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier)
-                    rows.itemAt((index + (up ? 6 : 1)) % 7).forceActiveFocus()
+                    rows.itemAt((index + (up ? rows.count - 1 : 1)) % rows.count).forceActiveFocus()
                 } else return
                 event.accepted = true
             }
         }
     }
     Text {
+        visible: panel.tv
+        width: panel.width
+        wrapMode: Text.WordWrap
+        font.pixelSize: 17
+        color: "#b2bfd1"
+        text: config.mode === 0 ? qsTr("Automatic uses the TV profile when an external display is active. ") +
+            (config.reconnect ? qsTr("After 3 seconds, Couchmis reconnects to the running game.") : qsTr("Changes apply on the next stream.")) :
+            config.mode === 2 ? qsTr("The TV profile is forced, even on the handheld screen.") :
+            qsTr("Select Automatic or Always TV to use the TV settings above.")
+    }
+    Text {
+        id: couchPad
+        visible: panel.tv
+        width: panel.width
+        wrapMode: Text.WordWrap
+        font.pixelSize: 17
+        color: VbTokens.accent
+        Timer {
+            interval: 150
+            running: couchPad.visible
+            triggeredOnStart: true
+            repeat: true
+            onTriggered: couchPad.text = qsTr("Test LT / RT") + "   ·   " + SdlGamepadKeyNavigation.controllerStatus()
+        }
+    }
+    Text {
+        visible: panel.tv
+        color: "#b2bfd1"
+        font.pixelSize: 16
+        text: qsTr("Pair a controller in Steam → Settings → Bluetooth. Set game resolution to Native for 4K.")
+    }
+    Text {
+        visible: !panel.tv
         color: VbTokens.text
         font.pixelSize: 17
         text: link.channel ? [link.wifi || "Wi-Fi", link.band, qsTr("Channel") + " " + link.channel,
@@ -100,6 +141,7 @@ Column {
     Text {
         color: "#b2bfd1"
         font.pixelSize: 16
+        visible: !panel.tv
         property var last: panel.link.last
         text: last && last.rtp_received !== undefined ?
               qsTr("Last stream") + "   ·   " + qsTr("Missing RTP") + " " + last.rtp_missing + " / " +

@@ -18,7 +18,7 @@ We also wanted enough evidence to investigate a bad stream after the game ends.
 | Handheld | 1280 × 800 | 90 fps | 25 Mbps |
 | TV | 3840 × 2160 | 60 fps | 80 Mbps |
 
-Open **Settings → Steam Deck** using Menu. Use the D-pad to move, A or Right to
+Press Menu to open **Settings → Couch Mode** for the TV profile, automatic reconnection and controller test. Use **Settings → Steam Deck** for the handheld profile and local diagnostics. Use the D-pad to move, A or Right to
 enter, Left/Right to adjust, B to return, and LB/RB to change categories.
 Use Steam + X for text input in Gaming Mode.
 
@@ -31,7 +31,7 @@ Pair the controller in **Steam → Settings → Bluetooth**. Return to the welco
 - **Reconnect on display change** waits for three seconds of stable detection,
   disconnects the stream and requests a resume. A brief interruption is expected.
   Disable it to apply the new profile on the next launch.
-- **Handheld / TV** force a profile. **Edit profile** changes which preset you edit.
+- **Handheld / Always TV** force a profile. Display profile is shared between both settings pages.
   Resolution, frame rate and bitrate override the corresponding per-game settings for
   interactive streams. Choose **Standard video settings** to restore normal video preferences.
 - Select 60 fps for a 60 Hz panel. For actual 4K output, check the SteamOS display

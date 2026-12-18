@@ -27,7 +27,7 @@ Item {
     // that shows one category's GroupBoxes at a time, gated by `category`. Every GroupBox and
     // its StreamingPreferences/ComputerManager/SystemProperties bindings are unchanged — only
     // the outer container, header, sidebar and per-category visibility were added.
-    property int category: 6
+    property int category: 7
 
     signal languageChanged()
 
@@ -325,7 +325,7 @@ Item {
         }
     }
 
-    // ---- Sidebar: 7 focusable category rows (redesign) ----
+    // ---- Sidebar: 8 focusable category rows (redesign) ----
     Rectangle {
         id: sidebar
         anchors.top: header.bottom
@@ -363,12 +363,13 @@ Item {
                     { icon: "streaming", label: qsTr("Streaming") },
                     { icon: "apps",      label: qsTr("App & UI") },
                     { icon: "advanced",  label: qsTr("Advanced") },
-                    { icon: "gamepad", label: qsTr("Steam Deck") }
+                    { icon: "gamepad", label: qsTr("Steam Deck") },
+                    { icon: "video", label: qsTr("Couch Mode") }
                 ]
                 delegate: Button {
                     id: catButton
                     width: sidebarColumn.width
-                    height: 50
+                    height: 46
                     padding: 0
                     leftPadding: VbTokens.space4
                     rightPadding: VbTokens.space4
@@ -594,9 +595,10 @@ Item {
         }
 
         DeckSettings {
-            visible: settingsPage.category === 6
+            visible: settingsPage.category === 6 || settingsPage.category === 7
+            tv: settingsPage.category === 7
             width: parent.width - parent.leftPadding - parent.rightPadding
-            onBack: settingsPage.focusCategoryRow(6)
+            onBack: settingsPage.focusCategoryRow(settingsPage.category)
         }
 
         // ---- Live stream summary line (redesign), relocated here (was inside Basic
