@@ -4,7 +4,7 @@
 
 **Play PC games on the TV with a Steam Deck, Windows handheld or Apple Silicon Mac.**
 
-[Downloads](#downloads) · [Setup](#living-room-setup) · [Build & install](#build--install) · [Session logs](#session-logs) · [Status](#status) · [GPL v3](LICENSE)
+[Downloads](#downloads) · [Screenshots](#screenshots) · [Setup](#living-room-setup) · [Build & install](#build--install) · [Session logs](#session-logs) · [Status](#status) · [GPL v3](LICENSE)
 
 Couchmis is an independent fork of [Vibemis](https://github.com/navyas321/vibemis).
 
@@ -21,6 +21,20 @@ Find new prereleases on [GitHub Releases](https://github.com/Akhu/Couchmis/relea
 | Steam Deck running SteamOS | [x86-64 Flatpak](https://github.com/Akhu/Couchmis/releases/download/v0.7.0-beta.1/Couchmis-0.7.0-Steam-Deck-x86_64.flatpak) | Open the file in Discover in Desktop Mode, then add Couchmis to Steam as a non-Steam game. |
 
 [SHA-256 checksums](https://github.com/Akhu/Couchmis/releases/download/v0.7.0-beta.1/SHA256SUMS.txt) · [All releases](https://github.com/Akhu/Couchmis/releases)
+
+## Screenshots
+
+![Couch Mode with automatic switching enabled and the TV resolution set to 3840 × 2160 at 60 fps](docs/images/couchmis/couch-mode.png)
+
+**Couch Mode** lets you set up the TV stream before you dock.
+The top line shows the active profile. The controls below it set the resolution,
+frame rate and bitrate to request when you connect a TV.
+
+| First launch | Steam Deck settings |
+| :---: | :---: |
+| [![Welcome screen with the quick menu shortcut and Bluetooth pairing tips](docs/images/couchmis/welcome.png)](docs/images/couchmis/welcome.png) | [![Handheld profile set to 1280 × 800 at 90 fps and 25 Mbps with local session logs enabled](docs/images/couchmis/handheld.png)](docs/images/couchmis/handheld.png) |
+
+Captured at 1280 × 800 in an offline Gamescope session. Select either thumbnail for the full-size view.
 
 ## Living room setup
 
