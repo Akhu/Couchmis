@@ -1,0 +1,47 @@
+name: Couchmis Steam Deck
+on:
+  push:
+    branches: [dev]
+    paths:
+      - '.github/workflows/steamdeck.yml'
+      - 'deck/**'
+      - 'app/**'
+      - 'moonlight-common-c/**'
+      - '*.pro'
+      - '*.pri'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  flatpak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Install Flatpak and KDE SDK
+        run: |
+          sudo add-apt-repository -y ppa:flatpak/stable
+          sudo apt-get install -y --no-install-recommends flatpak
+          flatpak --version
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --no-related flathub org.kde.Sdk//6.10 org.kde.Platform//6.10
+      - name: Build Couchmis
+        run: |
+          git clone --branch release-2.24.0 --depth 1 https://github.com/libsdl-org/SDL_ttf.git ../SDL_ttf
+          test "$(git -C ../SDL_ttf rev-parse HEAD)" = 2a891473eaf05ba1707a4b7913e6c4db7de7458a
+          deck/build.sh
+      - name: Test profiles and diagnostics
+        run: deck/test.sh
+      - name: Package and verify
+        run: |
+          deck/package.sh
+          flatpak info --user io.github.akhu.VibemisDeck
+          cp ../Couchmis.flatpak "Couchmis-$(cat app/version.txt)-Steam-Deck-x86_64.flatpak"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Couchmis-Steam-Deck-x86_64
+          path: Couchmis-*.flatpak
+          if-no-files-found: error
