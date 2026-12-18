@@ -4,15 +4,29 @@
 
 **Play PC games on the TV with a Steam Deck, Windows handheld or Apple Silicon Mac.**
 
-[Setup](#living-room-setup) · [Build & install](#build--install) · [Session logs](#session-logs) · [Status](#status) · [GPL v3](LICENSE)
+[Downloads](#downloads) · [Setup](#living-room-setup) · [Build & install](#build--install) · [Session logs](#session-logs) · [Status](#status) · [GPL v3](LICENSE)
 
 Couchmis is an independent fork of [Vibemis](https://github.com/navyas321/vibemis).
 
+## Downloads
+
+**[Couchmis 0.7.0 Beta 1 on GitHub Releases](https://github.com/Akhu/Couchmis/releases/tag/v0.7.0-beta.1)**
+
+| Device | Download | Installation |
+| --- | --- | --- |
+| Mac with Apple Silicon, macOS 13 or later | [Signed and notarized DMG](https://github.com/Akhu/Couchmis/releases/download/v0.7.0-beta.1/Couchmis-0.7.0-Apple-Silicon.dmg) | Drag Couchmis to Applications. |
+| Windows x64 handheld, including ROG Ally | [Portable ZIP](https://github.com/Akhu/Couchmis/releases/download/v0.7.0-beta.1/Couchmis-0.7.0-Windows-x64.zip) | Extract the whole archive and run `Couchmis.exe`. The app is unsigned. |
+| Steam Deck running SteamOS | [x86-64 Flatpak](https://github.com/Akhu/Couchmis/releases/download/v0.7.0-beta.1/Couchmis-0.7.0-Steam-Deck-x86_64.flatpak) | Open the file in Discover in Desktop Mode, then add Couchmis to Steam as a non-Steam game. |
+
+[SHA-256 checksums](https://github.com/Akhu/Couchmis/releases/download/v0.7.0-beta.1/SHA256SUMS.txt) · [All releases](https://github.com/Akhu/Couchmis/releases)
+
 ## Living room setup
 
-Run Apollo on the gaming PC. Connect both devices to the same network. Pair the
+Run [Apollo](https://github.com/ClassicOldSong/Apollo) on the gaming PC. Connect both devices to the same network. Pair the
 controller with the device running Couchmis. Select the PC in Couchmis and enter
 the pairing PIN in Apollo, then choose a game.
+
+### Apple Silicon Mac
 
 ![Apollo streams to Couchmis on Mac. Connect the controller to the Mac and the TV via HDMI or a USB-C video adapter.](docs/setup/mac.svg)
 
@@ -20,6 +34,16 @@ Connect the TV before opening Couchmis. In Automatic mode, the Mac launcher and
 stream use full screen on an external display. Any external monitor can trigger TV
 mode. With several connected, make the TV the main display in System Settings.
 Choose **Standard video settings** to use your usual window and video preferences.
+
+### Windows handheld
+
+![Apollo streams to Couchmis on a Windows handheld. Connect the controller to the handheld and the TV via an HDMI dock.](docs/setup/windows.svg)
+
+On a ROG Ally, select Gamepad mode in Armoury Crate. Use the built-in controls
+when playing handheld. For the TV, connect the dock, select the TV in Windows
+display settings and pair a controller with the handheld.
+
+### Steam Deck setup
 
 ![Apollo streams to Couchmis on Steam Deck. Connect the controller to the Deck and the TV via an HDMI dock.](docs/setup/steamdeck.svg)
 
@@ -55,6 +79,14 @@ On Windows, use Gamepad mode, Bluetooth or USB. On Mac, use **System Settings �
   A 4K stream can still be downscaled by the compositor.
 
 ## Build & install
+
+For the source matching the downloadable packages, start from the beta tag.
+The recursive checkout includes the streaming, discovery and controller dependencies.
+
+```sh
+git clone --recursive --branch v0.7.0-beta.1 https://github.com/Akhu/Couchmis.git
+cd Couchmis
+```
 
 ### Apple Silicon
 
@@ -157,6 +189,8 @@ Missing metrics mean unavailable data. Very long outages and sequence resets can
 
 ## Status
 
+The Windows x64 build passed the launcher self-test on Windows Server 2022. Testing on a physical ROG Ally is still pending.
+
 The experimental Apple Silicon build has been compiled and launched with Metal and VideoToolbox. Live Apollo streaming on a TV with a physical controller still needs validation.
 
 Experimental SteamOS build. Tested under a 720p Gamescope window with live Wi-Fi
@@ -171,11 +205,11 @@ playback and complete controller coverage still need hardware testing.
 - [ ] Test every dialog with controller input, including pairing, errors and text entry.
 - [ ] Add session graphs, a scrubbed report export and an active-route indicator.
 - [ ] Prototype an Android handheld client with the same profile and diagnostic model.
-- [ ] Review artwork, dependencies and distribution terms before a public binary release.
+- [ ] Review artwork, dependencies and distribution terms before the first stable release.
 
 ## Contributing & credits
 
-Include SteamOS version, display mode, controller layout and reproducible steps in bug
+Include your OS version, device, display mode, controller layout and reproducible steps in bug
 reports. Use synthetic data for tests and omit private configuration, credentials and captures.
 
 Modified in December 2026 for SteamOS profiles, controller settings, diagnostics and local

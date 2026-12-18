@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1000 408" role="img" aria-labelledby="title description">
+<title id="title">Play on your TV with a Windows handheld</title>
+<desc id="description">Apollo streams video and audio from the gaming PC to Couchmis on a Windows handheld over the local network. Connect the TV via an HDMI dock. Pair the controller with the client, which sends input back to the PC.</desc>
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#343685"/><stop offset="1" stop-color="#fb8891"/></linearGradient>
+<g id="land">
+<path fill="url(#sky)" d="M0 0h200v100H0z"/>
+<circle cx="132" cy="43" r="23" fill="#ffda9d"/>
+<path d="M0 48l32-21 26 24 16-9 54 28 44-27 28 9v48H0z" fill="#725292"/>
+<path d="M0 53l31 11 25-8 43 20 34-7 32-16 35 13v34H0z" fill="#273966"/>
+<path d="M0 74l47 6 22-4 38 9 44-9 49-18v42H0z" fill="#0f2239"/>
+<path d="M95 77l42-3-18 6 36 7-35 13H81l45-12-19-7z" fill="#79daff"/>
+<path d="M23 18h4m-2-2v4m65 8h4m-2-2v4m79-12h5m-2-2v4" stroke="#fff"/>
+</g>
+</defs>
+<rect width="1000" height="408" rx="24" fill="#101825"/>
+<g font-family="Arial, sans-serif" fill="#f3f7ff" text-anchor="middle">
+<text x="40" y="52" text-anchor="start" font-size="29" font-weight="bold">Play on your TV with a Windows handheld</text>
+<text x="956" y="50" text-anchor="end" font-weight="bold" font-size="19" fill="#79daff">Couchmis</text>
+<path d="M40 77H960" stroke="#334359"/>
+<g stroke="#9fb3cb" stroke-width="3" fill="#213248">
+<rect x="77" y="108" width="89" height="126" rx="8"/>
+<path d="M94 109v124M107 122h26"/><circle cx="149" cy="122" r="3" fill="#79daff"/>
+<g fill="#111a28" stroke="#79daff"><circle cx="130" cy="157" r="19"/><circle cx="130" cy="204" r="19"/></g>
+<g fill="#4a6581" stroke="none"><circle cx="130" cy="157" r="8"/><circle cx="130" cy="204" r="8"/></g>
+</g>
+<path d="M420 130h160q15 0 19 14l8 46q3 19-9 24l-12 5-23-8H437l-23 8-12-5q-12-5-9-24l8-46q4-14 19-14z" fill="#eff3fc" stroke="#bccde2" stroke-width="2"/>
+<rect x="436" y="133" width="128" height="75" rx="5" fill="#101825"/>
+<use xlink:href="#land" transform="translate(440 137) scale(.6 .67)"/>
+<g fill="#132337" stroke="#309ccd" stroke-width="3"><circle cx="417" cy="153" r="11"/><circle cx="577" cy="184" r="11"/></g>
+<path d="M412 183h16m-8-8v16" stroke="#192637" stroke-width="6" stroke-linecap="round"/>
+<g fill="#172334"><circle cx="582" cy="144" r="4"/><circle cx="582" cy="162" r="4"/><circle cx="573" cy="153" r="4"/><circle cx="591" cy="153" r="4"/></g>
+<path d="M404 199l17 5m158 0 17-5" stroke="#65758d" stroke-width="3"/>
+<path d="M438 214h124l9 18H429z" fill="#526885"/><rect x="429" y="228" width="142" height="7" rx="3" fill="#94a7c3"/>
+<rect x="742" y="108" width="214" height="115" rx="6" fill="#0b101a" stroke="#aabed6" stroke-width="3"/>
+<use xlink:href="#land" x="749" y="115"/>
+<path d="M780 224l-10 12m148-12 10 12" stroke="#aabed6" stroke-width="5"/>
+<g stroke="#79daff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M186 159H378l-10-8m10 8-10 8M621 159H724l-10-8m10 8-10 8"/>
+</g>
+<g fill="#79daff" font-size="18" font-weight="bold"><text x="282" y="143">Video and audio</text><text x="672" y="143" font-size="16">HDMI dock</text></g>
+<path d="M378 188H186l10-8m-10 8 10 8" stroke="#ffc382" stroke-width="3" fill="none" stroke-linejoin="round"/>
+<text x="282" y="215" font-size="18" fill="#ffc382">Controller input</text>
+<g font-size="22" font-weight="bold"><text x="121" y="270">Gaming PC</text><text x="500" y="270">Windows handheld</text><text x="849" y="270">TV</text></g>
+<g fill="#bccce1" font-size="18"><text x="121" y="296">Apollo</text><text x="500" y="296">Couchmis</text><text x="849" y="296">Full screen</text></g>
+<path d="M122 314v10h275v-10" stroke="#607893" stroke-width="2" fill="none"/>
+<text x="258" y="353" font-size="17" fill="#bccce1">Local network</text><text x="258" y="376" font-size="17" fill="#bccce1">Ethernet or Wi-Fi</text>
+<g stroke="#ffc382" stroke-width="3" fill="none" stroke-linejoin="round">
+<path d="M500 337v-27l-7 8m7-8 7 8"/>
+<path d="M482 345q-12-1-16 12l-5 19q0 12 11 7l13-12h30l13 12q11 5 11-7l-5-19q-4-13-16-12z" fill="#392f30"/>
+<path d="M475 359h13m-6-6v12m33-4h3m3-6h3"/>
+</g>
+<text x="561" y="359" text-anchor="start" font-weight="bold" fill="#ffc382" font-size="19">Controller</text>
+<text x="561" y="382" text-anchor="start" fill="#bccce1" font-size="17">USB or Bluetooth</text>
+</g>
+</svg>
