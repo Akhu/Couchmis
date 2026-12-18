@@ -1,0 +1,39 @@
+name: Couchmis Windows x64
+on:
+  push:
+    branches: [dev]
+    paths:
+      - '.github/workflows/windows.yml'
+      - 'windows/**'
+      - 'app/**'
+      - 'moonlight-common-c/**'
+      - '*.pro'
+      - '*.pri'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.9.3'
+          arch: win64_msvc2022_64
+          cache: true
+      - name: Build, deploy and test
+        shell: pwsh
+        run: ./windows/build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Couchmis-Windows-x64
+          path: build/windows/Couchmis/
+          if-no-files-found: error

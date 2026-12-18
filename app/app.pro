@@ -5,8 +5,7 @@ unix:!macx {
     TARGET = vibemis
 } else {
     # On macOS, this is the name displayed in the global menu bar
-    macx: TARGET = Couchmis
-    else: TARGET = Vibemis
+    TARGET = Couchmis
 }
 
 include(../globaldefs.pri)
@@ -158,8 +157,8 @@ win32:!winrt {
 }
 macx {
     !disable-prebuilts {
-        LIBS += -lssl.3 -lcrypto.3 -lavcodec.62 -lavutil.60 -lswscale.9 -lopus.0 -lSDL2 -lSDL2_ttf -lplacebo
-        CONFIG += discord-rpc libplacebo
+        LIBS += -lssl.3 -lcrypto.3 -lavcodec.62 -lavutil.60 -lswscale.9 -lopus.0 -lSDL2 -lSDL2_ttf
+        CONFIG += discord-rpc
     }
 
     LIBS += -lobjc -framework VideoToolbox -framework AVFoundation -framework CoreVideo -framework CoreGraphics -framework CoreMedia -framework AppKit -framework Metal -framework QuartzCore
@@ -596,10 +595,10 @@ unix:!macx: {
     INSTALLS += target desktop icon128 icon256 icon512 appstream
 }
 win32 {
-    RC_ICONS = vibemis.ico
-    QMAKE_TARGET_COMPANY = Vibemis Project
-    QMAKE_TARGET_DESCRIPTION = Vibemis Game Streaming Client
-    QMAKE_TARGET_PRODUCT = Vibemis
+    RC_ICONS = Couchmis.ico
+    QMAKE_TARGET_COMPANY = Couchmis
+    QMAKE_TARGET_DESCRIPTION = Couchmis Game Streaming Client
+    QMAKE_TARGET_PRODUCT = Couchmis
 
     CONFIG -= embed_manifest_exe
     QMAKE_LFLAGS += /MANIFEST:embed /MANIFESTINPUT:$${PWD}/Vibemis.exe.manifest
@@ -609,7 +608,7 @@ macx {
     ICON = Couchmis.icns
 
     !disable-prebuilts {
-        APP_BUNDLE_FRAMEWORKS.files = $$files(../libs/mac/Frameworks/*.framework, true) $$files(../libs/mac/lib/*.dylib, true)
+        APP_BUNDLE_FRAMEWORKS.files = $$files($$PWD/../libs/mac/lib/*.dylib)
         APP_BUNDLE_FRAMEWORKS.path = Contents/Frameworks
 
         QMAKE_BUNDLE_DATA += APP_BUNDLE_FRAMEWORKS
