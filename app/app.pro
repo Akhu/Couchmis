@@ -606,7 +606,7 @@ win32 {
 }
 macx {
     QMAKE_INFO_PLIST = $$PWD/Info.plist
-    ICON = vibemis.icns
+    ICON = Couchmis.icns
 
     !disable-prebuilts {
         APP_BUNDLE_FRAMEWORKS.files = $$files(../libs/mac/Frameworks/*.framework, true) $$files(../libs/mac/lib/*.dylib, true)

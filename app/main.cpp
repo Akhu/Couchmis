@@ -1369,9 +1369,7 @@ int main(int argc, char *argv[])
 #endif
 
 #ifndef Q_OS_DARWIN
-    // Set the window icon except on macOS where we want to keep the
-    // modified macOS 11 style rounded corner icon.
-    // Vibemis redesign: the new brand mark (diamond cradling a play triangle).
+    // macOS uses the Couchmis icon from the app bundle.
     // Multi-resolution QIcon so window managers pick the right size.
     {
         QIcon vbIcon;

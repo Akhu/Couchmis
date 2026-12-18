@@ -6,7 +6,7 @@
     <key>CFBundleName</key><string>Couchmis</string>
     <key>CFBundleIdentifier</key><string>io.github.akhu.Couchmis</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleIconFile</key><string>vibemis.icns</string>
+    <key>CFBundleIconFile</key><string>Couchmis.icns</string>
     <key>CFBundleShortVersionString</key><string>@SHORT_VERSION@</string>
     <key>CFBundleVersion</key><string>@FULL_VERSION@</string>
     <key>NSLocalNetworkUsageDescription</key><string>Find and stream games from your local gaming PC.</string>

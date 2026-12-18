@@ -57,11 +57,15 @@ On Mac, use **System Settings → Bluetooth** or USB. On Steam Deck, pair the co
 
 ### Apple Silicon
 
-Use native arm64 Homebrew and Xcode. From this checkout run
+For a standalone installation, open the signed Couchmis DMG and drag Couchmis
+to Applications. No Homebrew installation is required. The current Apple Silicon
+package requires macOS 27.2 or later.
+
+To build from source, use native arm64 Homebrew and Xcode. From this checkout run
 
 ```sh
 git submodule update --init --recursive
-brew install qtbase qtdeclarative qtsvg qtshadertools sdl2 sdl2_ttf pkgconf openssl@3 ffmpeg@8 opus
+brew install qtbase qtdeclarative qtsvg qtshadertools sdl2 sdl3 sdl2_ttf pkgconf openssl@3 ffmpeg@8 opus
 macos/build.sh
 macos/test.sh
 open build-macos/app/Couchmis.app
@@ -70,6 +74,16 @@ open build-macos/app/Couchmis.app
 This local build uses Homebrew libraries and is intended for the build machine.
 Allow local network access for discovery. The TV preset requests 4K60. Actual
 output depends on the Mac display mode, adapter, TV, host and network.
+
+#### Packaging a standalone DMG
+
+After building, set `SIGN_IDENTITY` to a Developer ID Application identity and
+`NOTARY_PROFILE` to a configured notarytool Keychain profile. Run `macos/package.sh`
+to bundle Qt, SDL and the media libraries, verify arm64 dependencies, sign the app
+and DMG, submit the DMG to Apple and staple the ticket. The output is under
+`build-macos/`. The highest deployment target among the bundled libraries sets
+the minimum macOS version. To regenerate the app icon from the Couchmis PNGs,
+run `macos/icon.sh` before building.
 
 ### Steam Deck
 
