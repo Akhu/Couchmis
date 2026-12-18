@@ -71,6 +71,7 @@ python3 -m venv build-macos/aqt
 build-macos/aqt/bin/pip install aqtinstall==3.3.0
 build-macos/aqt/bin/aqt install-qt mac desktop 6.9.3 clang_64 -O build-macos/Qt --archives qtbase qtdeclarative qtsvg qtshadertools qttools
 macos/build-compatible.sh
+macos/test.sh
 ```
 
 The dependency setup replaces `libs/mac`. The app uses the official Qt kit and
