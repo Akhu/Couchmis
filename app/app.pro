@@ -157,7 +157,7 @@ win32:!winrt {
 }
 macx {
     !disable-prebuilts {
-        LIBS += -lssl.3 -lcrypto.3 -lavcodec.62 -lavutil.60 -lswscale.9 -lopus.0 -lSDL2 -lSDL2_ttf
+        LIBS += -lssl.3 -lcrypto.3 -lavcodec.62 -lavutil.60 -lswscale.9 -lopus -lSDL2 -lSDL2_ttf
         CONFIG += discord-rpc
     }
 
@@ -427,6 +427,7 @@ config_SL {
         streaming/audio/renderers/slaud.h
 }
 win32 {
+    SOURCES += settings/windowsdisplay.cpp
     HEADERS += streaming/video/ffmpeg-renderers/dxutil.h
 }
 win32:!winrt {
@@ -613,7 +614,6 @@ macx {
 
         QMAKE_BUNDLE_DATA += APP_BUNDLE_FRAMEWORKS
 
-        QMAKE_RPATHDIR += @executable_path/../Frameworks
     }
 }
 

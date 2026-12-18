@@ -12,10 +12,16 @@
 
 bool StreamingPreferences::placeOnTV(QObject* object) const
 {
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
     auto* window = qobject_cast<QWindow*>(object);
     auto origin = Deck::tvOrigin();
-    if (window && Deck::Config::read().useTV(origin.has_value())) {
+    const auto config = Deck::Config::read();
+#ifdef Q_OS_WIN
+    // Keep the handheld launcher full screen, even without a dock.
+    if (window && config.mode != Deck::Standard && !config.useTV(origin.has_value()))
+        return true;
+#endif
+    if (window && config.useTV(origin.has_value())) {
         if (origin) {
             for (auto* screen : QGuiApplication::screens()) {
                 if (screen->geometry().topLeft() == *origin) {

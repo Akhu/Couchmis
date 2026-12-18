@@ -2,7 +2,7 @@
 
 # Couchmis
 
-**Play PC games on the TV with a Steam Deck or an Apple Silicon Mac.**
+**Play PC games on the TV with a Steam Deck, Windows handheld or Apple Silicon Mac.**
 
 [Setup](#living-room-setup) · [Build & install](#build--install) · [Session logs](#session-logs) · [Status](#status) · [GPL v3](LICENSE)
 
@@ -29,17 +29,18 @@ Dock the Steam Deck and select the TV output in SteamOS. Undock to play on the b
 
 | Default | Stream requested from the PC | Frame rate | Target bitrate |
 | --- | ---: | ---: | ---: |
+| Windows handheld | 1920 × 1080 | 60 fps | 25 Mbps |
 | Mac (built-in) | 1920 × 1080 | 60 fps | 25 Mbps |
 | Steam Deck (handheld) | 1280 × 800 | 90 fps | 25 Mbps |
 | TV | 3840 × 2160 | 60 fps | 80 Mbps |
 
-Press Menu to open **Settings → Couch Mode** for the TV profile, automatic reconnection and controller test. Use **Settings → Steam Deck** or **Settings → Mac** for the local profile and diagnostics. Use the D-pad to move, A or Right to
+Press Menu to open **Settings → Couch Mode** for the TV profile, automatic reconnection and controller test. Use **Settings → Steam Deck**, **Handheld** or **Mac** for the local profile and diagnostics. Use the D-pad to move, A or Right to
 enter, Left/Right to adjust, B to return, and LB/RB to change categories.
 Use Steam + X for text input in Gaming Mode.
 
 ### Bluetooth controllers
 
-On Mac, use **System Settings → Bluetooth** or USB. On Steam Deck, pair the controller in **Steam → Settings → Bluetooth**. Return to the welcome screen or **Settings → Input & gamepad**. Hold LT or RT to see which controller responds. Pads can connect or disconnect while the menu is open. Linux input devices with a confirmed Bluetooth bus get a Bluetooth label. Steam Input can present a virtual pad instead, so a numbered pad without a Bluetooth label is normal. Controller status is displayed locally and never included in the session diagnostics.
+On Windows, use Gamepad mode, Bluetooth or USB. On Mac, use **System Settings → Bluetooth** or USB. On Steam Deck, pair the controller in **Steam → Settings → Bluetooth**. Return to the welcome screen or **Settings → Input & gamepad**. Hold LT or RT to see which controller responds. Pads can connect or disconnect while the menu is open. Linux input devices with a confirmed Bluetooth bus get a Bluetooth label. Steam Input can present a virtual pad instead, so a numbered pad without a Bluetooth label is normal. Controller status is displayed locally and never included in the session diagnostics.
 
 - On Steam Deck, **Automatic** checks Linux display connectors. An active external HDMI, DP or DVI
   output selects TV, even when Gamescope presents a 720p window. A dock alone is insufficient.
@@ -57,33 +58,48 @@ On Mac, use **System Settings → Bluetooth** or USB. On Steam Deck, pair the co
 
 ### Apple Silicon
 
-For a standalone installation, open the signed Couchmis DMG and drag Couchmis
-to Applications. No Homebrew installation is required. The current Apple Silicon
-package requires macOS 27.2 or later.
+Open the standalone DMG and drag Couchmis to Applications. This arm64 build
+targets macOS 13 Ventura and newer, including macOS 15 and 26. Homebrew is
+not required on the destination Mac. Allow local network access for discovery.
 
-To build from source, use native arm64 Homebrew and Xcode. From this checkout run
+For a reproducible build with Xcode and Python 3, run from a fresh checkout
 
 ```sh
 git submodule update --init --recursive
-brew install qtbase qtdeclarative qtsvg qtshadertools sdl2 sdl3 sdl2_ttf pkgconf openssl@3 ffmpeg@8 opus
-macos/build.sh
-macos/test.sh
-open build-macos/app/Couchmis.app
+python3 setup-deps.py
+python3 -m venv build-macos/aqt
+build-macos/aqt/bin/pip install aqtinstall==3.3.0
+build-macos/aqt/bin/aqt install-qt mac desktop 6.9.3 clang_64 -O build-macos/Qt --archives qtbase qtdeclarative qtsvg qtshadertools qttools
+macos/build-compatible.sh
 ```
 
-This local build uses Homebrew libraries and is intended for the build machine.
-Allow local network access for discovery. The TV preset requests 4K60. Actual
-output depends on the Mac display mode, adapter, TV, host and network.
+The dependency setup replaces `libs/mac`. The app uses the official Qt kit and
+Moonlight's macOS libraries. The separate `macos/build.sh` is for local Homebrew
+development only. Its dependencies may require a newer OS.
 
 #### Packaging a standalone DMG
 
 After building, set `SIGN_IDENTITY` to a Developer ID Application identity and
 `NOTARY_PROFILE` to a configured notarytool Keychain profile. Run `macos/package.sh`
 to bundle Qt, SDL and the media libraries, verify arm64 dependencies, sign the app
-and DMG, submit the DMG to Apple and staple the ticket. The output is under
-`build-macos/`. The highest deployment target among the bundled libraries sets
-the minimum macOS version. To regenerate the app icon from the Couchmis PNGs,
-run `macos/icon.sh` before building.
+and DMG, submit the DMG to Apple and staple the ticket. Packaging fails if any
+binary raises the minimum above macOS 13.0. Find the DMG under
+`build-macos/compatible/`. Run `macos/icon.sh` before building to regenerate
+the icon from the Couchmis PNGs.
+
+### Windows handhelds (x64)
+
+Extract the entire Windows ZIP and open `Couchmis.exe`. Set the handheld
+controls to Gamepad mode. On a ROG Ally, use Armoury Crate to select that mode.
+Use **Settings → Handheld** for the integrated screen and **Couch Mode** for
+the dock. Automatic mode targets active HDMI, DisplayPort, DVI or wired indirect
+outputs. Choose Standard video settings to restore desktop window preferences.
+
+The Windows workflow builds on Windows Server 2022 with MSVC and Qt 6.9.3.
+To reproduce it locally, use PowerShell 7.4+ in a Visual Studio 2022 x64 developer
+environment with Qt's MSVC x64 bin directory on PATH. Initialize submodules
+recursively and run `./windows/build.ps1`. The portable files are under
+`build/windows/Couchmis/`. The script runs the launcher self-test before upload.
 
 ### Steam Deck
 
@@ -109,7 +125,7 @@ for host features. Its downloads and release notes apply to upstream.
 
 ## Session logs
 
-Open **Settings → Steam Deck** or **Settings → Mac** for live radio readings and the last stream summary.
+Open **Settings → Steam Deck**, **Handheld** or **Mac** for live radio readings and the last stream summary.
 Local session logs are enabled by default. Switch them off before starting a stream
 to prevent new files. Delete existing files manually under
 

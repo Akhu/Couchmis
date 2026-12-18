@@ -1,3 +1,4 @@
+import hashlib
 import os
 import sys
 import platform
@@ -12,7 +13,7 @@ TAG = "v3"
 def get_platform_config():
     system = platform.system()
     if system == "Darwin":
-        return "mac", "macos-universal.zip"
+        return "mac", "macOS-universal.zip"
     if system == "Linux":
         return "steamlink", "steamlink.zip"
 
@@ -40,6 +41,11 @@ def download_and_extract():
         print(f"Download failed: {e}")
         sys.exit(1)
 
+    if subfolder == "mac":
+        with open(archive_path, "rb") as archive:
+            digest = hashlib.sha256(archive.read()).hexdigest()
+        if digest != "6ccc422c87d4c726545da0cefaf06d02ede569619e2ad5ae283f38ca5007d0ff":
+            sys.exit("Unexpected Moonlight macOS archive checksum")
     print(f"Extracting {asset_name}...")
     with zipfile.ZipFile(archive_path, 'r') as zip_ref:
         zip_ref.extractall(target_dir)

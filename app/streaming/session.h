@@ -376,7 +376,7 @@ private:
     bool m_ThreadedExec;
     bool m_UnexpectedTermination;
     Deck::DisplayWatch m_DisplayWatch;
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
     std::optional<QPoint> m_TvOrigin;
 #endif
     bool m_WatchDisplay = false;

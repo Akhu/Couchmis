@@ -527,7 +527,7 @@ int main(int argc, char *argv[])
     // Set these here to allow us to use the default QSettings constructor.
     // These also ensure that our cache directory is named correctly. As such,
     // it is critical that these be called before Path::initialize().
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
     QCoreApplication::setOrganizationName("Couchmis");
     QCoreApplication::setOrganizationDomain("akhu.github.io");
     QCoreApplication::setApplicationName("Couchmis");

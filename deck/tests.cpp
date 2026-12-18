@@ -28,7 +28,7 @@ int main(int argc, char** argv) {
 #endif
     using namespace Deck;
     auto c = Config::read();
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
     assert(c.select(false).size() == QSize(1920,1080) && c.select(false).fps() == 60);
 #else
     assert(c.select(false).size() == QSize(1280,800) && c.select(false).fps() == 90);

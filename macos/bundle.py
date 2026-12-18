@@ -1,20 +1,27 @@
 """Finish macdeployqt staging and verify the arm64 bundle before signing."""
 import os
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 os.chdir(Path(sys.argv[1]) / "Contents")
 frameworks = Path("Frameworks")
-# sdl2-compat uses dlopen, so macdeployqt cannot discover SDL3.
-prefix = subprocess.check_output(["brew", "--prefix", "sdl3"], text=True).strip()
-shutil.copyfile(Path(prefix) / "lib/libSDL3.dylib", frameworks / "libSDL3.dylib")
+# sdl2-compat loads SDL3 dynamically, so dependency inspection alone misses it.
+if not (frameworks / "libSDL3.dylib").is_file():
+    sys.exit("Missing bundled SDL3. Use macos/build-compatible.sh")
 Path("Resources/qt.conf").write_text("[Paths]\nPlugins = PlugIns\nQmlImports = Resources/qml\n")
+# Qt ships optional drivers linked to external database installations.
+for driver in ("libqsqlmimer", "libqsqlodbc", "libqsqlpsql"):
+    (Path("PlugIns/sqldrivers") / (driver + ".dylib")).unlink(missing_ok=True)
 executable = Path("MacOS/Couchmis")
 files = [executable, *frameworks.glob("*.dylib"), *Path("PlugIns").rglob("*.dylib")]
 files += [p / "Versions/A" / p.stem for p in frameworks.glob("*.framework")]
+
+# Qt and Moonlight publish universal binaries. Only ship the arm64 slices.
+for binary in files:
+    if subprocess.check_output(["lipo", "-archs", binary], text=True).strip() != "arm64":
+        subprocess.run(["lipo", binary, "-thin", "arm64", "-output", binary], check=True)
 
 def commands():
     output = subprocess.check_output(["otool", "-arch", "arm64", "-l", *files], text=True)

@@ -12,6 +12,7 @@ Column {
     property var config: StreamingPreferences.deckSettings()
     property var link: ({})
     readonly property bool mac: SystemProperties.displayServer === "macOS"
+    readonly property bool windows: SystemProperties.displayServer === "Windows"
     property bool tv: false
     property string prefix: tv ? "tv" : "portable"
     property string target: config.useTV ? "tv" : "portable"
@@ -130,11 +131,12 @@ Column {
         visible: panel.tv
         color: "#b2bfd1"
         font.pixelSize: 16
-        text: mac ? qsTr("Connect via USB or System Settings → Bluetooth. Test both triggers above.") :
+        text: windows ? qsTr("Use Gamepad mode or connect a controller in Windows Bluetooth settings.") :
+              mac ? qsTr("Connect via USB or System Settings → Bluetooth. Test both triggers above.") :
               qsTr("Pair a controller in Steam → Settings → Bluetooth. Set game resolution to Native for 4K.")
     }
     Text {
-        visible: !panel.tv && !panel.mac
+        visible: !panel.tv && !panel.mac && !panel.windows
         color: VbTokens.text
         font.pixelSize: 17
         text: link.channel ? [link.wifi || "Wi-Fi", link.band, qsTr("Channel") + " " + link.channel,

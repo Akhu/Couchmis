@@ -8,6 +8,8 @@
 #include <array>
 #ifdef Q_OS_MACOS
 #include <CoreGraphics/CoreGraphics.h>
+#endif
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
 #include <QPoint>
 #include <optional>
 #endif
@@ -61,11 +63,13 @@ inline std::optional<QPoint> tvOrigin()
     }
     return first;
 }
+#elif defined(Q_OS_WIN)
+std::optional<QPoint> tvOrigin();
 #endif
 
 inline bool external()
 {
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
     return tvOrigin().has_value();
 #else
     return external(QStringLiteral("/sys/class/drm"));
@@ -82,7 +86,7 @@ struct Config {
     int mode = Automatic;
     bool reconnect = true;
     bool logging = true;
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
     static constexpr Profile localDefault{2,3,25}; // 1080p60
 #else
     static constexpr Profile localDefault{1,4,25};

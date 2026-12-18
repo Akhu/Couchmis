@@ -939,11 +939,18 @@ Session::Session(NvComputer* computer, NvApp& app, StreamingPreferences *prefere
         if (AppProfileManager::hasProfileStatic(computer->uuid, app.id))
             AppProfileManager::applyProfile(profilePrefs, computer->uuid, app.id);
         if (deck.mode != Deck::Standard) {
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
             auto origin = Deck::tvOrigin();
             m_DisplayWatch.initial = origin.has_value();
-            if (deck.useTV(m_DisplayWatch.initial)) {
+            const bool useTV = deck.useTV(m_DisplayWatch.initial);
+            if (useTV)
                 m_TvOrigin = origin;
+#ifdef Q_OS_WIN
+            const bool fullScreen = true; // Handheld and TV
+#else
+            const bool fullScreen = useTV;
+#endif
+            if (fullScreen) {
                 profilePrefs->windowMode = StreamingPreferences::WM_FULLSCREEN_DESKTOP;
                 m_IsFullScreen = true;
             }
@@ -1968,7 +1975,7 @@ void Session::getWindowDimensions(int& x, int& y,
             QScreen* screen = m_QtWindow->screen();
             if (screen != nullptr) {
                 QRect displayRect = screen->geometry();
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
                 // A reconnect can start while the launcher is still on the laptop.
                 if (m_TvOrigin)
                     displayRect.moveTopLeft(*m_TvOrigin);
