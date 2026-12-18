@@ -10,6 +10,8 @@ Couchmis is an independent fork of [Vibemis](https://github.com/navyas321/vibemi
 
 ## Downloads
 
+Find new prereleases on [GitHub Releases](https://github.com/Akhu/Couchmis/releases). See [release automation](RELEASES.md#publish-a-prerelease) for the tag format and signing details.
+
 **[Couchmis 0.7.0 Beta 1 on GitHub Releases](https://github.com/Akhu/Couchmis/releases/tag/v0.7.0-beta.1)**
 
 | Device | Download | Installation |

@@ -1,0 +1,144 @@
+name: Couchmis prerelease
+on:
+  push:
+    tags: ['v*', '[0-9]*']
+  workflow_dispatch: {} # Build and verify all packages without publishing.
+
+permissions:
+  contents: read
+concurrency:
+  group: prerelease-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.event_name == 'workflow_dispatch' || (github.event.created && !github.event.deleted)
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            version="dry-run-${GITHUB_SHA:0:8}"
+          else
+            version="${GITHUB_REF_NAME#v}"
+            if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*)?$ ]]; then
+              echo "::error::Use a version tag such as v0.7.0-beta.2 or v0.7.1"
+              exit 1
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: prepare
+    uses: ./.github/workflows/windows.yml
+  steamdeck:
+    needs: prepare
+    uses: ./.github/workflows/steamdeck.yml
+  mac:
+    needs: prepare
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Qt and Moonlight dependencies
+        run: |
+          test "$(uname -m)" = arm64
+          python3 setup-deps.py
+          python3 -m pip install aqtinstall==3.3.0
+          aqt install-qt mac desktop 6.9.3 clang_64 -O build-macos/Qt --archives qtbase qtdeclarative qtsvg qtshadertools qttools
+      - name: Build, test and verify the ad hoc package
+        run: |
+          macos/build-compatible.sh
+          macos/test.sh
+          macos/package.sh --ad-hoc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Couchmis-Apple-Silicon
+          path: build-macos/compatible/Couchmis-*.dmg
+          if-no-files-found: error
+
+  packages:
+    needs: [prepare, windows, steamdeck, mac]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Couchmis-*
+          path: builds
+      - name: Assemble and verify the three downloads
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          mkdir dist
+          prefix="Couchmis-$VERSION"
+          cp builds/Couchmis-Apple-Silicon/*.dmg "dist/$prefix-Apple-Silicon.dmg"
+          cp builds/Couchmis-Steam-Deck-x86_64/*.flatpak "dist/$prefix-Steam-Deck-x86_64.flatpak"
+          test -s "dist/$prefix-Apple-Silicon.dmg"
+          test -s "dist/$prefix-Steam-Deck-x86_64.flatpak"
+          (
+            cd builds/Couchmis-Windows-x64
+            for file in Couchmis.exe SDL3.dll Qt6Core.dll platforms/qwindows.dll; do test -s "$file"; done
+            zip -qr "../../dist/$prefix-Windows-x64.zip" .
+          )
+          cd dist
+          unzip -tq "$prefix-Windows-x64.zip"
+          sha256sum *.dmg *.zip *.flatpak > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          cat SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prerelease-assets
+          path: dist/
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    needs: packages
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: prerelease-assets
+          path: dist
+      - name: Publish only a complete prerelease for the original tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          sha256sum --check SHA256SUMS.txt
+          tag="$GITHUB_REF_NAME"
+          check_tag() {
+            test "$(gh api "repos/$GH_REPO/commits/refs/tags/$tag" --jq .sha)" = "$GITHUB_SHA"
+          }
+          check_tag
+          cat > ../notes.md <<EOF_NOTES
+          Stream from an Apollo gaming PC to your [Mac, Windows handheld or Steam Deck]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/README.md#living-room-setup).
+
+          | Download | Installation |
+          | --- | --- |
+          | Apple Silicon DMG (macOS 13+) | Drag Couchmis to Applications. **Ad hoc signature only. Apple has not notarized this build. Gatekeeper may block it.** |
+          | Windows x64 ZIP | Extract all files and launch **Couchmis.exe**. This build is unsigned. |
+          | Steam Deck x86-64 Flatpak | Open with Discover in Desktop Mode, then add Couchmis to Steam. |
+
+          Use **SHA256SUMS.txt** to verify the three downloads.
+          EOF_NOTES
+          gh release create "$tag" --verify-tag --draft --prerelease --latest=false \
+            --title "Couchmis $tag" --notes-file ../notes.md --generate-notes \
+            *.dmg *.zip *.flatpak SHA256SUMS.txt
+          gh release view "$tag" --json assets --jq '.assets[] | (.digest | sub("^sha256:"; "")) + "  " + .name' | sort > ../remote.txt
+          sha256sum *.dmg *.zip *.flatpak SHA256SUMS.txt | sort | diff -u - ../remote.txt
+          check_tag
+          gh release edit "$tag" --draft=false --prerelease --latest=false

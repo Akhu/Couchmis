@@ -31,7 +31,7 @@ on:
       #  - main/master  : stable
       # fix/**, feat/**, hotfix/**, chore/**, develop, etc. intentionally do NOT build
       # (they produced the old noisy alpha/dev/hotfix prereleases).
-      - main
+      # Couchmis main uses the tag-based prerelease workflow.
       - master
       - vibemis-main
       - 'test**'

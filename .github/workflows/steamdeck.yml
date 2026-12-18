@@ -9,6 +9,7 @@ on:
       - 'moonlight-common-c/**'
       - '*.pro'
       - '*.pri'
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
