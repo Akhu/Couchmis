@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1000 408" role="img" aria-labelledby="title description">
+<title id="title">Play on your TV with an Apple Silicon Mac</title>
+<desc id="description">Apollo streams video and audio from the gaming PC to Couchmis on an Apple Silicon Mac over the local network. Connect the TV via HDMI or a USB-C video adapter. Pair the controller with the client, which sends input back to the PC.</desc>
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#343685"/><stop offset="1" stop-color="#fb8891"/></linearGradient>
+<g id="land">
+<path fill="url(#sky)" d="M0 0h200v100H0z"/>
+<circle cx="132" cy="43" r="23" fill="#ffda9d"/>
+<path d="M0 48l32-21 26 24 16-9 54 28 44-27 28 9v48H0z" fill="#725292"/>
+<path d="M0 53l31 11 25-8 43 20 34-7 32-16 35 13v34H0z" fill="#273966"/>
+<path d="M0 74l47 6 22-4 38 9 44-9 49-18v42H0z" fill="#0f2239"/>
+<path d="M95 77l42-3-18 6 36 7-35 13H81l45-12-19-7z" fill="#56e4d8"/>
+<path d="M23 18h4m-2-2v4m65 8h4m-2-2v4m79-12h5m-2-2v4" stroke="#fff"/>
+</g>
+</defs>
+<rect width="1000" height="408" rx="24" fill="#101825"/>
+<g font-family="Arial, sans-serif" fill="#f3f7ff" text-anchor="middle">
+<text x="40" y="52" text-anchor="start" font-size="29" font-weight="bold">Play on your TV with an Apple Silicon Mac</text>
+<text x="956" y="50" text-anchor="end" font-weight="bold" font-size="19" fill="#56e4d8">Couchmis</text>
+<path d="M40 77H960" stroke="#334359"/>
+<g stroke="#9fb3cb" stroke-width="3" fill="#213248">
+<rect x="77" y="108" width="89" height="126" rx="8"/>
+<path d="M94 109v124M107 122h26"/><circle cx="149" cy="122" r="3" fill="#56e4d8"/>
+<g fill="#111a28" stroke="#56e4d8"><circle cx="130" cy="157" r="19"/><circle cx="130" cy="204" r="19"/></g>
+<g fill="#4a6581" stroke="none"><circle cx="130" cy="157" r="8"/><circle cx="130" cy="204" r="8"/></g>
+</g>
+<rect x="417" y="115" width="166" height="106" rx="9" fill="#172334" stroke="#b6c4d6" stroke-width="3"/>
+<use xlink:href="#land" transform="translate(424 122) scale(.76 .92)"/>
+<path d="M398 222h204q-2 10-16 10H414q-14 0-16-10" fill="#c6d4e4"/><path d="M482 222h36l-3 4h-30z" fill="#7891a9"/>
+<rect x="742" y="108" width="214" height="115" rx="6" fill="#0b101a" stroke="#aabed6" stroke-width="3"/>
+<use xlink:href="#land" x="749" y="115"/>
+<path d="M780 224l-10 12m148-12 10 12" stroke="#aabed6" stroke-width="5"/>
+<g stroke="#56e4d8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M186 159H378l-10-8m10 8-10 8M621 159H724l-10-8m10 8-10 8"/>
+</g>
+<g fill="#56e4d8" font-size="18" font-weight="bold"><text x="282" y="143">Video and audio</text><text x="672" y="143" font-size="16">HDMI or USB-C</text></g>
+<path d="M378 188H186l10-8m-10 8 10 8" stroke="#ffc382" stroke-width="3" fill="none" stroke-linejoin="round"/>
+<text x="282" y="215" font-size="18" fill="#ffc382">Controller input</text>
+<g font-size="22" font-weight="bold"><text x="121" y="270">Gaming PC</text><text x="500" y="270">Apple Silicon Mac</text><text x="849" y="270">TV</text></g>
+<g fill="#bccce1" font-size="18"><text x="121" y="296">Apollo</text><text x="500" y="296">Couchmis</text><text x="849" y="296">Full screen</text></g>
+<path d="M122 314v10h275v-10" stroke="#607893" stroke-width="2" fill="none"/>
+<text x="258" y="353" font-size="17" fill="#bccce1">Local network</text><text x="258" y="376" font-size="17" fill="#bccce1">Ethernet or Wi-Fi</text>
+<g stroke="#ffc382" stroke-width="3" fill="none" stroke-linejoin="round">
+<path d="M500 337v-27l-7 8m7-8 7 8"/>
+<path d="M482 345q-12-1-16 12l-5 19q0 12 11 7l13-12h30l13 12q11 5 11-7l-5-19q-4-13-16-12z" fill="#392f30"/>
+<path d="M475 359h13m-6-6v12m33-4h3m3-6h3"/>
+</g>
+<text x="561" y="359" text-anchor="start" font-weight="bold" fill="#ffc382" font-size="19">Controller</text>
+<text x="561" y="382" text-anchor="start" fill="#bccce1" font-size="17">USB or Bluetooth</text>
+</g>
+</svg>
