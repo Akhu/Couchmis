@@ -5,6 +5,7 @@
         <file alias="gui/main.qml">gui/main.qml</file>
         <file alias="gui/PcView.qml">gui/PcView.qml</file>
         <file alias="gui/AppView.qml">gui/AppView.qml</file>
+        <file alias="gui/DeckSettings.qml">gui/DeckSettings.qml</file>
         <file alias="gui/SettingsView.qml">gui/SettingsView.qml</file>
         <file alias="gui/StreamSegue.qml">gui/StreamSegue.qml</file>
         <file alias="gui/GamepadMapper.qml">gui/GamepadMapper.qml</file>

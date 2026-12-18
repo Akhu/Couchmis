@@ -529,7 +529,7 @@ int main(int argc, char *argv[])
     // it is critical that these be called before Path::initialize().
     QCoreApplication::setOrganizationName("Vibemis Project");
     QCoreApplication::setOrganizationDomain("github.com/navyas321/vibemis");
-    QCoreApplication::setApplicationName("Vibemis");
+    QCoreApplication::setApplicationName("Vibemis Deck");
 
     if (QFile(QDir::currentPath() + "/portable.dat").exists()) {
         QSettings::setDefaultFormat(QSettings::IniFormat);
@@ -1540,7 +1540,7 @@ int main(int argc, char *argv[])
         // so it costs nothing once the shortcut is already correct. Only for the
         // interactive launch path, not the scripted CLI stream/quit/pair/list actions.
         QThreadPool::globalInstance()->start(QRunnable::create([]() {
-            SteamShortcut::ensureRegistered();
+            if (qEnvironmentVariableIsEmpty("FLATPAK_ID")) SteamShortcut::ensureRegistered();
         }));
     }
 

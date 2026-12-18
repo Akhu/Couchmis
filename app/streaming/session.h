@@ -7,6 +7,7 @@
 #include <Limelight.h>
 #include <opus_multistream.h>
 #include "settings/streamingpreferences.h"
+#include "settings/deckprofiles.h"
 #include "input/input.h"
 #include "video/decoder.h"
 #include "audio/renderers/renderer.h"
@@ -149,6 +150,7 @@ public:
     // bitrate-collapse rescue tore it down to reconnect at a lower bitrate.
     // The reconnect session picks the stepped-down bitrate up via the
     // one-shot s_PendingRescueBitrateKbps override in initialize().
+    Q_INVOKABLE bool changedDisplay() const { return m_ChangedDisplay; }
     Q_INVOKABLE bool wasBitrateRescue() const { return m_RescueToKbps > 0; }
     Q_INVOKABLE int rescueFromKbps() const { return m_RescueFromKbps; }
     Q_INVOKABLE int rescueToKbps() const { return m_RescueToKbps; }
@@ -373,6 +375,9 @@ private:
     QWindow* m_QtWindow;
     bool m_ThreadedExec;
     bool m_UnexpectedTermination;
+    Deck::DisplayWatch m_DisplayWatch;
+    bool m_WatchDisplay = false;
+    bool m_ChangedDisplay = false;
     SdlInputHandler* m_InputHandler;
     int m_MouseEmulationRefCount;
     int m_FlushingWindowEventsRef;

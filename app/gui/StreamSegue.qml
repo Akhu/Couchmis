@@ -87,12 +87,15 @@ Item {
         // floor in BitrateRescuePolicy. Every NON-rescue path keeps the
         // CLI's exit-at-session-end semantics exactly as before.
         var rescueReconnect = session && session.wasBitrateRescue()
-        if (StreamingPreferences.autoReconnect && (!quitAfter || rescueReconnect) && streamStarted &&
+        var dockSwitch = session && session.changedDisplay()
+        if ((dockSwitch || (StreamingPreferences.autoReconnect && (!quitAfter || rescueReconnect))) && streamStarted &&
                 session && session.wasUnexpectedTermination() &&
                 reconnectAttempts < maxReconnectAttempts) {
             reconnectAttempts++
             streamStarted = false
-            if (session.wasBitrateRescue()) {
+            if (dockSwitch) {
+                stageText = qsTr("Display changed • Reconnecting to the game…")
+            } else if (session.wasBitrateRescue()) {
                 // BL-2265: the collapse rescue tore the stream down on
                 // purpose — tell the user WHY and at what rate we resume.
                 // The replacement session consumes the stepped-down bitrate

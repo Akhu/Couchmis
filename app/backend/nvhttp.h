@@ -98,6 +98,7 @@ private:
     QByteArray m_ErrorText;
 };
 
+class StreamingPreferences;
 class NvHTTP : public QObject
 {
     Q_OBJECT
@@ -182,7 +183,7 @@ public:
              int gamepadMask,
              bool persistGameControllersOnDisconnect,
              bool clientVrrRequested,
-             QString& rtspSessionUrl);
+             QString& rtspSessionUrl, const StreamingPreferences* prefs = nullptr);
 
     QVector<NvApp>
     getAppList(NvLogLevel logLevel = NvLogLevel::NVLL_ERROR);

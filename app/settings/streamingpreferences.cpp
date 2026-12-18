@@ -3,6 +3,18 @@
 #include "utils.h"
 
 #include <QSettings>
+#include "deckprofiles.h"
+#include "deckmetrics.h"
+
+QVariantMap StreamingPreferences::deckSettings() const {
+    return Deck::Config::read().ui(Deck::external());
+}
+bool StreamingPreferences::setDeckValue(const QString& key, int value) {
+    return Deck::Config::write(key, value);
+}
+QVariantMap StreamingPreferences::deckNetwork() const {
+    return Deck::networkSummary();
+}
 #include <QByteArray>
 #include <QDir>
 #include <QFile>
@@ -262,6 +274,8 @@ void StreamingPreferences::reload()
     uiDisplayMode = static_cast<UIDisplayMode>(settings.value(SER_UIDISPLAYMODE,
                                                static_cast<int>(settings.value(SER_STARTWINDOWED, true).toBool() ? UIDisplayMode::UI_WINDOWED
                                                                                                                  : UIDisplayMode::UI_MAXIMIZED)).toInt());
+    windowMode = WindowMode::WM_FULLSCREEN_DESKTOP;
+    uiDisplayMode = UIDisplayMode::UI_FULLSCREEN;
     language = static_cast<Language>(settings.value(SER_LANGUAGE,
                                                     static_cast<int>(Language::LANG_AUTO)).toInt());
     rendererBackend = static_cast<RendererBackend>(settings.value(SER_RENDERERBACKEND,

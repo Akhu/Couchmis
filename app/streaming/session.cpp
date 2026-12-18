@@ -1,4 +1,5 @@
 #include "session.h"
+#include "settings/deckmetrics.h"
 #include "settings/streamingpreferences.h"
 #include "streaming/streamutils.h"
 #include "streaming/vrrratepolicy.h"
@@ -477,6 +478,7 @@ int Session::drSubmitDecodeUnit(PDECODE_UNIT du)
 // zero verdicts). The wall-clock evaluation lives in checkBitrateRescue().
 void Session::onRescueFrameDelivery(uint32_t frameNumber)
 {
+    Deck::frame(frameNumber);
     // BL-2319: liveness counter FIRST, before any gating, so the debug trace
     // can distinguish "callback stopped firing" from "callback fires but the
     // frame-number guard stops counting".
@@ -930,10 +932,24 @@ Session::Session(NvComputer* computer, NvApp& app, StreamingPreferences *prefere
     // the session on a private preferences copy with the profile applied, so the
     // global preferences object (shared with the Settings UI) is never mutated.
     // An explicitly-passed preferences object (e.g. the CLI's) always wins.
-    if (!preferences && AppProfileManager::hasProfileStatic(computer->uuid, app.id)) {
+    const auto deck = Deck::Config::read();
+    if (!preferences && (deck.mode != Deck::Standard || AppProfileManager::hasProfileStatic(computer->uuid, app.id))) {
         StreamingPreferences* profilePrefs = StreamingPreferences::createDetached();
         profilePrefs->setParent(this);
-        AppProfileManager::applyProfile(profilePrefs, computer->uuid, app.id);
+        if (AppProfileManager::hasProfileStatic(computer->uuid, app.id))
+            AppProfileManager::applyProfile(profilePrefs, computer->uuid, app.id);
+        if (deck.mode != Deck::Standard) {
+            m_DisplayWatch.initial = Deck::external();
+            m_WatchDisplay = deck.reconnect && deck.mode == Deck::Automatic;
+            const auto profile = deck.select(m_DisplayWatch.initial);
+            profilePrefs->width = profile.size().width();
+            profilePrefs->height = profile.size().height();
+            profilePrefs->fps = profile.fps();
+            profilePrefs->hasExplicitFps = true;
+            profilePrefs->bitrateKbps = profile.mbps * 1000;
+            profilePrefs->enableResolutionScaling = false;
+            profilePrefs->enableFractionalRefreshRate = false;
+        }
         m_Preferences = profilePrefs;
     }
 }
@@ -1896,6 +1912,7 @@ private:
         SDL_assert(m_Session->m_VideoDecoder == nullptr);
 
         // Finish cleanup of the connection state
+        Deck::stopMetrics(m_Session->m_ChangedDisplay);
         LiStopConnection();
 
         // Perform a best-effort app quit
@@ -2252,7 +2269,7 @@ bool Session::startConnectionAsync()
                       m_InputHandler->getAttachedGamepadMask(),
                       !m_Preferences->multiController,
                       m_ClientVrrRequested,
-                      rtspSessionUrl);
+                      rtspSessionUrl, m_Preferences);
     } catch (const GfeHttpResponseException& e) {
         emit displayLaunchError(tr("Host returned error: %1").arg(e.toQString()));
         return false;
@@ -2337,6 +2354,7 @@ bool Session::startConnectionAsync()
                                                                          false);
     }
 
+    Deck::resetMetrics();
     int err = LiStartConnection(&hostInfo, &m_StreamConfig, &k_ConnCallbacks,
                                 &m_VideoCallbacks, &m_AudioCallbacks,
                                 NULL, 0, NULL, 0);
@@ -2739,6 +2757,7 @@ void Session::execInternal()
     // unless it comes from the connection termination callback where
     // (m_UnexpectedTermination is set back to true).
     m_UnexpectedTermination = false;
+    Deck::startMetrics(m_StreamConfig.width, m_StreamConfig.height, m_StreamConfig.fps, m_StreamConfig.bitrate);
 
     // Start rich presence to indicate we're in game
     RichPresenceManager presence(*m_Preferences, m_App.name);
@@ -2782,6 +2801,14 @@ void Session::execInternal()
         // delivery callback (test140: delivery starves in a collapse).
         checkBitrateRescue();
         checkVrrRefreshDrift();
+        const qint64 nowMs = SDL_GetTicks64();
+        if (m_WatchDisplay && nowMs >= m_DisplayWatch.next &&
+            m_DisplayWatch.switchDue(Deck::external(), nowMs) &&
+            !m_UnexpectedTermination && !m_ShouldQuitAppAfter && !SDL_HasEvent(SDL_QUIT)) {
+            m_ChangedDisplay = true;
+            m_UnexpectedTermination = true; // Keep host app alive even if quitAppAfter is set.
+            goto DispatchDeferredCleanup;
+        }
 
         // On the NON-threaded exec path (Windows/macOS/EGLFS)
         // this loop runs on the main thread, so nothing else pumps Qt — the queued

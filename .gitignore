@@ -83,3 +83,16 @@ config.log
 # Python bytecode (embeds local build paths)
 __pycache__/
 *.pyc
+
+# Local Deck builds, session diagnostics and pairing data
+*.flatpak
+*.jsonl
+*.log
+*.p12
+*.pem
+*.key
+*.ini
+.env
+.env.*
+/sessions/
+/screenshots/

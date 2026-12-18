@@ -634,3 +634,6 @@ macx {
 # counts) or the smart-build check skips the release.
 VERSION = "$$cat(version.txt)"
 DEFINES += VERSION_STR=\\\"$$cat(version.txt)\\\"
+
+SOURCES += settings/deckmetrics.cpp settings/deckwifi.cpp
+HEADERS += settings/deckmetrics.h settings/decksequence.h settings/deckprofiles.h

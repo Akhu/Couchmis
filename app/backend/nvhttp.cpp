@@ -204,7 +204,7 @@ NvHTTP::startApp(QString verb,
                 int gamepadMask,
                 bool persistGameControllersOnDisconnect,
                 bool clientVrrRequested,
-                QString& rtspSessionUrl)
+                QString& rtspSessionUrl, const StreamingPreferences* prefs)
 {
     int riKeyId;
 
@@ -212,7 +212,7 @@ NvHTTP::startApp(QString verb,
     riKeyId = qFromBigEndian(riKeyId);
 
     // Get streaming preferences for Apollo parameters
-    StreamingPreferences* prefs = StreamingPreferences::get();
+    if (!prefs) prefs = StreamingPreferences::get();
     
     // Build base parameters - prefer UUID when available, fallback to appId
     QString baseParams = "appid="+QString::number(appId)+

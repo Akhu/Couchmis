@@ -27,7 +27,7 @@ Item {
     // that shows one category's GroupBoxes at a time, gated by `category`. Every GroupBox and
     // its StreamingPreferences/ComputerManager/SystemProperties bindings are unchanged — only
     // the outer container, header, sidebar and per-category visibility were added.
-    property int category: 0
+    property int category: 6
 
     signal languageChanged()
 
@@ -178,9 +178,9 @@ Item {
         SdlGamepadKeyNavigation.setUiNavMode(true)
         StreamingPreferences.setMicrophoneMonitorActive(true)
 
-        // Highlight the first sidebar category row if a gamepad is connected.
-        if (SdlGamepadKeyNavigation.getConnectedGamepads() > 0 && sidebarRepeater.count > 0) {
-            var firstRow = sidebarRepeater.itemAt(0)
+        // Keep focus on the active category even when Steam Input attaches late.
+        if (sidebarRepeater.count > 0) {
+            var firstRow = sidebarRepeater.itemAt(settingsPage.category)
             if (firstRow) {
                 firstRow.forceActiveFocus(Qt.TabFocus)
             }
@@ -325,7 +325,7 @@ Item {
         }
     }
 
-    // ---- Sidebar: 6 focusable category rows (redesign) ----
+    // ---- Sidebar: 7 focusable category rows (redesign) ----
     Rectangle {
         id: sidebar
         anchors.top: header.bottom
@@ -362,12 +362,13 @@ Item {
                     { icon: "gamepad",   label: qsTr("Input & gamepad") },
                     { icon: "streaming", label: qsTr("Streaming") },
                     { icon: "apps",      label: qsTr("App & UI") },
-                    { icon: "advanced",  label: qsTr("Advanced") }
+                    { icon: "advanced",  label: qsTr("Advanced") },
+                    { icon: "gamepad", label: qsTr("Steam Deck") }
                 ]
                 delegate: Button {
                     id: catButton
                     width: sidebarColumn.width
-                    height: 58
+                    height: 50
                     padding: 0
                     leftPadding: VbTokens.space4
                     rightPadding: VbTokens.space4
@@ -420,7 +421,7 @@ Item {
                     }
 
                     // onClicked fires on mouse/touch, Return/Space, and gamepad Ⓐ (UI nav mode).
-                    onClicked: settingsPage.category = index
+                    onClicked: { settingsPage.category = index; settingsPage.focusContentPane() }
 
                     // v2 — the v1 stale-flag redirect proved unreliable on device (the
                     // Advanced-jump reproduced from EVERY category): only the CURRENT
@@ -590,6 +591,12 @@ Item {
             font.weight: Font.Bold
             font.pixelSize: VbTokens.sizeSectionTitle
             color: VbTokens.text
+        }
+
+        DeckSettings {
+            visible: settingsPage.category === 6
+            width: parent.width - parent.leftPadding - parent.rightPadding
+            onBack: settingsPage.focusCategoryRow(6)
         }
 
         // ---- Live stream summary line (redesign), relocated here (was inside Basic

@@ -26,6 +26,9 @@ public:
     getDefaultBitrate(int width, int height, int fps, bool yuv444);
 
     Q_INVOKABLE void save();
+    Q_INVOKABLE QVariantMap deckSettings() const;
+    Q_INVOKABLE bool setDeckValue(const QString& key, int value);
+    Q_INVOKABLE QVariantMap deckNetwork() const;
 
     // Vibemis: export all settings to a portable .ini and import them back (config backup /
     // sharing across devices). exportSettings() returns the written path ("" on failure);
