@@ -939,7 +939,17 @@ Session::Session(NvComputer* computer, NvApp& app, StreamingPreferences *prefere
         if (AppProfileManager::hasProfileStatic(computer->uuid, app.id))
             AppProfileManager::applyProfile(profilePrefs, computer->uuid, app.id);
         if (deck.mode != Deck::Standard) {
+#ifdef Q_OS_MACOS
+            auto origin = Deck::tvOrigin();
+            m_DisplayWatch.initial = origin.has_value();
+            if (deck.useTV(m_DisplayWatch.initial)) {
+                m_TvOrigin = origin;
+                profilePrefs->windowMode = StreamingPreferences::WM_FULLSCREEN_DESKTOP;
+                m_IsFullScreen = true;
+            }
+#else
             m_DisplayWatch.initial = Deck::external();
+#endif
             m_WatchDisplay = deck.reconnect && deck.mode == Deck::Automatic;
             const auto profile = deck.select(m_DisplayWatch.initial);
             profilePrefs->width = profile.size().width();
@@ -1958,6 +1968,11 @@ void Session::getWindowDimensions(int& x, int& y,
             QScreen* screen = m_QtWindow->screen();
             if (screen != nullptr) {
                 QRect displayRect = screen->geometry();
+#ifdef Q_OS_MACOS
+                // A reconnect can start while the launcher is still on the laptop.
+                if (m_TvOrigin)
+                    displayRect.moveTopLeft(*m_TvOrigin);
+#endif
 
                 SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
                             "Qt UI screen is at (%d,%d)",

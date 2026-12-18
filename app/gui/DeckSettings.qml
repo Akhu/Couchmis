@@ -1,5 +1,6 @@
 import QtQuick 2.12
 import QtQuick.Controls 2.5
+import SystemProperties 1.0
 import StreamingPreferences 1.0
 import SdlGamepadKeyNavigation 1.0
 import Vibemis.Redesign 1.0
@@ -10,13 +11,15 @@ Column {
     signal back()
     property var config: StreamingPreferences.deckSettings()
     property var link: ({})
+    readonly property bool mac: SystemProperties.displayServer === "macOS"
     property bool tv: false
     property string prefix: tv ? "tv" : "portable"
     property string target: config.useTV ? "tv" : "portable"
     readonly property var labels: tv ?
         [qsTr("Display profile"), qsTr("Reconnect on display change"), qsTr("TV resolution"), qsTr("TV frame rate"), qsTr("TV bitrate")] :
+        mac ? [qsTr("Display profile"), qsTr("Mac resolution"), qsTr("Mac frame rate"), qsTr("Mac bitrate"), qsTr("Local session logs")] :
         [qsTr("Display profile"), qsTr("Handheld resolution"), qsTr("Handheld frame rate"), qsTr("Handheld bitrate"), qsTr("Local session logs")]
-    readonly property var modes: [qsTr("Automatic"), qsTr("Handheld"), qsTr("Always TV"), qsTr("Standard video settings")]
+    readonly property var modes: [qsTr("Automatic"), mac ? qsTr("Mac") : qsTr("Handheld"), qsTr("Always TV"), qsTr("Standard video settings")]
     readonly property var toggle: [qsTr("Off"), qsTr("On")]
     readonly property var keys: tv ? ["mode","reconnect","tvSize","tvRate","tvMbps"] :
                                      ["mode","portableSize","portableRate","portableMbps","logging"]
@@ -105,7 +108,7 @@ Column {
         color: "#b2bfd1"
         text: config.mode === 0 ? qsTr("Automatic uses the TV profile when an external display is active. ") +
             (config.reconnect ? qsTr("After 3 seconds, Couchmis reconnects to the running game.") : qsTr("Changes apply on the next stream.")) :
-            config.mode === 2 ? qsTr("The TV profile is forced, even on the handheld screen.") :
+            config.mode === 2 ? qsTr("The TV profile is forced, even without an external display.") :
             qsTr("Select Automatic or Always TV to use the TV settings above.")
     }
     Text {
@@ -127,10 +130,11 @@ Column {
         visible: panel.tv
         color: "#b2bfd1"
         font.pixelSize: 16
-        text: qsTr("Pair a controller in Steam → Settings → Bluetooth. Set game resolution to Native for 4K.")
+        text: mac ? qsTr("Connect via USB or System Settings → Bluetooth. Test both triggers above.") :
+              qsTr("Pair a controller in Steam → Settings → Bluetooth. Set game resolution to Native for 4K.")
     }
     Text {
-        visible: !panel.tv
+        visible: !panel.tv && !panel.mac
         color: VbTokens.text
         font.pixelSize: 17
         text: link.channel ? [link.wifi || "Wi-Fi", link.band, qsTr("Channel") + " " + link.channel,

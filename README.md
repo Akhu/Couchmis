@@ -2,36 +2,51 @@
 
 # Couchmis
 
-**One handheld, two screens, and a record of what happened when the stream stuttered.**
+**Play PC games on the TV with a Steam Deck or an Apple Silicon Mac.**
 
-[SteamOS · experimental](#status)  ·  [Build & install](#build--install)  ·  [Session logs](#session-logs)  ·  [Roadmap](#roadmap)  ·  [GPL v3](LICENSE)
+[Setup](#living-room-setup) · [Build & install](#build--install) · [Session logs](#session-logs) · [Status](#status) · [GPL v3](LICENSE)
 
 Couchmis is an independent fork of [Vibemis](https://github.com/navyas321/vibemis).
-It streams games from your own compatible host PC. We wanted to pick up a game on the
-couch, plug in a TV, and keep playing without rebuilding a video preset every time.
-We also wanted enough evidence to investigate a bad stream after the game ends.
 
-## Two profiles, one shortcut
+## Living room setup
+
+Run Apollo on the gaming PC. Connect both devices to the same network. Pair the
+controller with the device running Couchmis. Select the PC in Couchmis and enter
+the pairing PIN in Apollo, then choose a game.
+
+![Apollo streams to Couchmis on Mac. Connect the controller to the Mac and the TV via HDMI or a USB-C video adapter.](docs/setup/mac.svg)
+
+Connect the TV before opening Couchmis. In Automatic mode, the Mac launcher and
+stream use full screen on an external display. Any external monitor can trigger TV
+mode. With several connected, make the TV the main display in System Settings.
+Choose **Standard video settings** to use your usual window and video preferences.
+
+![Apollo streams to Couchmis on Steam Deck. Connect the controller to the Deck and the TV via an HDMI dock.](docs/setup/steamdeck.svg)
+
+Dock the Steam Deck and select the TV output in SteamOS. Undock to play on the built-in screen.
+
+## Display profiles
 
 | Default | Stream requested from the PC | Frame rate | Target bitrate |
 | --- | ---: | ---: | ---: |
-| Handheld | 1280 × 800 | 90 fps | 25 Mbps |
+| Mac (built-in) | 1920 × 1080 | 60 fps | 25 Mbps |
+| Steam Deck (handheld) | 1280 × 800 | 90 fps | 25 Mbps |
 | TV | 3840 × 2160 | 60 fps | 80 Mbps |
 
-Press Menu to open **Settings → Couch Mode** for the TV profile, automatic reconnection and controller test. Use **Settings → Steam Deck** for the handheld profile and local diagnostics. Use the D-pad to move, A or Right to
+Press Menu to open **Settings → Couch Mode** for the TV profile, automatic reconnection and controller test. Use **Settings → Steam Deck** or **Settings → Mac** for the local profile and diagnostics. Use the D-pad to move, A or Right to
 enter, Left/Right to adjust, B to return, and LB/RB to change categories.
 Use Steam + X for text input in Gaming Mode.
 
 ### Bluetooth controllers
 
-Pair the controller in **Steam → Settings → Bluetooth**. Return to the welcome screen or **Settings → Input & gamepad**. Hold LT or RT to see which controller responds. Pads can connect or disconnect while the menu is open. Linux input devices with a confirmed Bluetooth bus get a Bluetooth label. Steam Input can present a virtual pad instead, so a numbered pad without a Bluetooth label is normal. Controller status is displayed locally and never included in the session diagnostics.
+On Mac, use **System Settings → Bluetooth** or USB. On Steam Deck, pair the controller in **Steam → Settings → Bluetooth**. Return to the welcome screen or **Settings → Input & gamepad**. Hold LT or RT to see which controller responds. Pads can connect or disconnect while the menu is open. Linux input devices with a confirmed Bluetooth bus get a Bluetooth label. Steam Input can present a virtual pad instead, so a numbered pad without a Bluetooth label is normal. Controller status is displayed locally and never included in the session diagnostics.
 
-- **Automatic** checks Linux display connectors. An active external HDMI, DP or DVI
+- On Steam Deck, **Automatic** checks Linux display connectors. An active external HDMI, DP or DVI
   output selects TV, even when Gamescope presents a 720p window. A dock alone is insufficient.
 - **Reconnect on display change** waits for three seconds of stable detection,
   disconnects the stream and requests a resume. A brief interruption is expected.
   Disable it to apply the new profile on the next launch.
-- **Handheld / Always TV** force a profile. Display profile is shared between both settings pages.
+- **Handheld (Mac on macOS) / Always TV** force a profile. Display profile is shared between both settings pages.
   Resolution, frame rate and bitrate override the corresponding per-game settings for
   interactive streams. Choose **Standard video settings** to restore normal video preferences.
 - Select 60 fps for a 60 Hz panel. For actual 4K output, check the SteamOS display
@@ -40,15 +55,32 @@ Pair the controller in **Steam → Settings → Bluetooth**. Return to the welco
 
 ## Build & install
 
-Use a dedicated parent directory on x86-64 Linux. The scripts use sibling directories
+### Apple Silicon
+
+Use native arm64 Homebrew and Xcode. From this checkout run
+
+```sh
+git submodule update --init --recursive
+brew install qtbase qtdeclarative qtsvg qtshadertools sdl2 sdl2_ttf pkgconf openssl@3 ffmpeg@8 opus
+macos/build.sh
+macos/test.sh
+open build-macos/app/Couchmis.app
+```
+
+This local build uses Homebrew libraries and is intended for the build machine.
+Allow local network access for discovery. The TV preset requests 4K60. Actual
+output depends on the Mac display mode, adapter, TV, host and network.
+
+### Steam Deck
+
+Run from this checkout in a dedicated parent directory on x86-64 Linux. The scripts use sibling directories
 for SDL_ttf, build products, the Flatpak staging area and the local repository.
 With Flatpak and a user Flathub remote configured, run
 
 ```sh
 flatpak install --user flathub org.kde.Sdk//6.10 org.kde.Platform//6.10 org.freedesktop.Platform.codecs-extra//25.08-extra
-git clone --branch release-2.24.0 --depth 1 https://github.com/libsdl-org/SDL_ttf.git
-git clone --recursive --branch steamdeck https://github.com/Akhu/Couchmis.git
-cd Couchmis
+git clone --branch release-2.24.0 --depth 1 https://github.com/libsdl-org/SDL_ttf.git ../SDL_ttf
+git submodule update --init --recursive
 deck/build.sh
 deck/test.sh
 deck/package.sh
@@ -63,11 +95,12 @@ for host features. Its downloads and release notes apply to upstream.
 
 ## Session logs
 
-Open **Settings → Steam Deck** for live radio readings and the last stream summary.
+Open **Settings → Steam Deck** or **Settings → Mac** for live radio readings and the last stream summary.
 Local session logs are enabled by default. Switch them off before starting a stream
 to prevent new files. Delete existing files manually under
 
 ```text
+~/Library/Application Support/Couchmis/Couchmis/sessions/
 ~/.var/app/io.github.akhu.VibemisDeck/data/Vibemis Project/Vibemis Deck/sessions/
 ```
 
@@ -92,6 +125,8 @@ signal and radio retries. A sequence gap alone cannot identify where a packet di
 Missing metrics mean unavailable data. Very long outages and sequence resets can skew counts.
 
 ## Status
+
+The experimental Apple Silicon build has been compiled and launched with Metal and VideoToolbox. Live Apollo streaming on a TV with a physical controller still needs validation.
 
 Experimental SteamOS build. Tested under a 720p Gamescope window with live Wi-Fi
 readings. Automated checks cover profile defaults, simulated connector changes,

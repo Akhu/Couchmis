@@ -527,9 +527,15 @@ int main(int argc, char *argv[])
     // Set these here to allow us to use the default QSettings constructor.
     // These also ensure that our cache directory is named correctly. As such,
     // it is critical that these be called before Path::initialize().
+#ifdef Q_OS_MACOS
+    QCoreApplication::setOrganizationName("Couchmis");
+    QCoreApplication::setOrganizationDomain("akhu.github.io");
+    QCoreApplication::setApplicationName("Couchmis");
+#else
     QCoreApplication::setOrganizationName("Vibemis Project");
     QCoreApplication::setOrganizationDomain("github.com/navyas321/vibemis");
     QCoreApplication::setApplicationName("Vibemis Deck");
+#endif
 
     if (QFile(QDir::currentPath() + "/portable.dat").exists()) {
         QSettings::setDefaultFormat(QSettings::IniFormat);

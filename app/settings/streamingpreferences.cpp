@@ -6,6 +6,33 @@
 #include "deckprofiles.h"
 #include "deckmetrics.h"
 
+#include <QWindow>
+#include <QScreen>
+#include <QGuiApplication>
+
+bool StreamingPreferences::placeOnTV(QObject* object) const
+{
+#ifdef Q_OS_MACOS
+    auto* window = qobject_cast<QWindow*>(object);
+    auto origin = Deck::tvOrigin();
+    if (window && Deck::Config::read().useTV(origin.has_value())) {
+        if (origin) {
+            for (auto* screen : QGuiApplication::screens()) {
+                if (screen->geometry().topLeft() == *origin) {
+                    window->setScreen(screen);
+                    window->setGeometry(screen->geometry());
+                    break;
+                }
+            }
+        }
+        return true;
+    }
+#else
+    Q_UNUSED(object);
+#endif
+    return false;
+}
+
 QVariantMap StreamingPreferences::deckSettings() const {
     return Deck::Config::read().ui(Deck::external());
 }

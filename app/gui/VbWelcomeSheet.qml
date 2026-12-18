@@ -2,6 +2,7 @@ import QtQuick 2.9
 import QtQuick.Controls 2.5
 import QtQuick.Layouts 1.2
 
+import SystemProperties 1.0
 import StreamingPreferences 1.0
 import SdlGamepadKeyNavigation 1.0
 import Vibemis.Redesign 1.0
@@ -16,6 +17,7 @@ import Vibemis.Redesign 1.0
 // opens from its own Component.onCompleted, so it does not touch the main startup logic.
 NavigableDialog {
     id: welcomeSheet
+    readonly property bool mac: SystemProperties.displayServer === "macOS"
     property string padStatus: ""
     Timer {
         interval: 150
@@ -203,14 +205,16 @@ NavigableDialog {
             // 2) Add to Steam.
             InfoRow {
                 glyph: "apps"
-                title: qsTr("Add to Steam")
-                sub: qsTr("On Steam Deck / SteamOS, add Couchmis to Steam from Desktop Mode so it appears in Game Mode.")
+                title: welcomeSheet.mac ? qsTr("Play on TV") : qsTr("Add to Steam")
+                sub: welcomeSheet.mac ? qsTr("Connect your TV before opening Couchmis for full screen. Adjust the TV profile in Settings → Couch Mode.") :
+                     qsTr("On Steam Deck / SteamOS, add Couchmis to Steam from Desktop Mode so it appears in Game Mode.")
             }
 
             InfoRow {
                 glyph: "gamepad"
                 title: qsTr("Bluetooth controller") + "   ·   " + welcomeSheet.padStatus
-                sub: qsTr("Pair in Steam → Settings → Bluetooth. Return here and squeeze either trigger to test. Steam Input can hide the connection type.")
+                sub: welcomeSheet.mac ? qsTr("Connect via USB or System Settings → Bluetooth, then squeeze either trigger to test.") :
+                     qsTr("Pair in Steam → Settings → Bluetooth. Return here and squeeze either trigger to test. Steam Input can hide the connection type.")
             }
         }
 

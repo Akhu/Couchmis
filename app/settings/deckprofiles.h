@@ -6,6 +6,11 @@
 #include <QSize>
 #include <QVariantMap>
 #include <array>
+#ifdef Q_OS_MACOS
+#include <CoreGraphics/CoreGraphics.h>
+#include <QPoint>
+#include <optional>
+#endif
 
 namespace Deck {
 enum Mode { Automatic, Portable, TV, Standard };
@@ -15,7 +20,7 @@ inline const std::array<QSize,7> sizes = {
 };
 inline const std::array<int,7> rates = {30, 40, 45, 60, 90, 120, 144};
 
-inline bool external(const QString& path = QStringLiteral("/sys/class/drm"))
+inline bool external(const QString& path)
 {
     const QDir drm(path);
     for (const QString& name : drm.entryList({"card*-DP-*", "card*-HDMI-*", "card*-DVI-*"}, QDir::Dirs)) {
@@ -28,6 +33,45 @@ inline bool external(const QString& path = QStringLiteral("/sys/class/drm"))
     return false;
 }
 
+#ifdef Q_OS_MACOS
+// CoreGraphics, Qt and SDL use the same top-left desktop coordinates on macOS.
+// Prefer the main display when external, including a Mac with its lid closed.
+inline std::optional<QPoint> tvOrigin()
+{
+    CGDirectDisplayID displays[32];
+    uint32_t count = 0;
+    if (CGGetOnlineDisplayList(32, displays, &count) != kCGErrorSuccess)
+        return {};
+    std::optional<QPoint> first;
+    for (uint32_t i = 0; i < count; ++i) {
+        auto id = displays[i];
+        if (CGDisplayIsBuiltin(id) || CGDisplayIsAsleep(id))
+            continue;
+        auto mirror = CGDisplayMirrorsDisplay(id);
+        if (mirror != kCGNullDirectDisplay)
+            id = mirror;
+        if (!CGDisplayIsActive(id))
+            continue;
+        auto origin = CGDisplayBounds(id).origin;
+        QPoint point(qRound(origin.x), qRound(origin.y));
+        if (CGDisplayIsMain(id))
+            return point;
+        if (!first)
+            first = point;
+    }
+    return first;
+}
+#endif
+
+inline bool external()
+{
+#ifdef Q_OS_MACOS
+    return tvOrigin().has_value();
+#else
+    return external(QStringLiteral("/sys/class/drm"));
+#endif
+}
+
 struct Profile {
     int resolution, rate, mbps;
     QSize size() const { return sizes.at(resolution); }
@@ -38,7 +82,12 @@ struct Config {
     int mode = Automatic;
     bool reconnect = true;
     bool logging = true;
-    Profile handheld{1,4,25}, tv{6,3,80};
+#ifdef Q_OS_MACOS
+    static constexpr Profile localDefault{2,3,25}; // 1080p60
+#else
+    static constexpr Profile localDefault{1,4,25};
+#endif
+    Profile handheld = localDefault, tv{6,3,80};
 
     bool useTV(bool connected) const { return mode == TV || (mode == Automatic && connected); }
     Profile select(bool connected) const { return useTV(connected) ? tv : handheld; }
@@ -69,7 +118,7 @@ struct Config {
             return ok && value >= f.min && value <= f.max ? value : fallback;
         };
         return {get(0,0), get(1,1)!=0, get(2,1)!=0,
-                {get(3,1),get(4,4),get(5,25)}, {get(6,6),get(7,3),get(8,80)}};
+                {get(3,localDefault.resolution),get(4,localDefault.rate),get(5,localDefault.mbps)}, {get(6,6),get(7,3),get(8,80)}};
     }
     QVariantMap ui(bool connected) const {
         QVariantList resolutions, fps;

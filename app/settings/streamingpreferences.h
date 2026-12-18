@@ -26,6 +26,7 @@ public:
     getDefaultBitrate(int width, int height, int fps, bool yuv444);
 
     Q_INVOKABLE void save();
+    Q_INVOKABLE bool placeOnTV(QObject* window) const;
     Q_INVOKABLE QVariantMap deckSettings() const;
     Q_INVOKABLE bool setDeckValue(const QString& key, int value);
     Q_INVOKABLE QVariantMap deckNetwork() const;

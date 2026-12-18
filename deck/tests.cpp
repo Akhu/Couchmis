@@ -3,6 +3,7 @@
 #include "deckmetrics.h"
 #include <QCoreApplication>
 #include <QTemporaryDir>
+#include <QStandardPaths>
 #include <cassert>
 #include <cstdio>
 
@@ -18,9 +19,23 @@ int main(int argc, char** argv) {
     qputenv("XDG_CONFIG_HOME", tmp.path().toUtf8());
     QCoreApplication app(argc, argv);
     app.setOrganizationName("Test");
+#ifdef Q_OS_MACOS
+    // Native preferences and Application Support ignore XDG paths.
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, tmp.path());
+    QStandardPaths::setTestModeEnabled(true);
+    app.setApplicationName(QDir(tmp.path()).dirName());
+#endif
     using namespace Deck;
     auto c = Config::read();
+#ifdef Q_OS_MACOS
+    assert(c.select(false).size() == QSize(1920,1080) && c.select(false).fps() == 60);
+#else
     assert(c.select(false).size() == QSize(1280,800) && c.select(false).fps() == 90);
+#endif
+    assert(c.mode == Automatic && !c.useTV(false) && c.useTV(true));
+    assert(Config::write("mode",TV) && Config::read().useTV(false));
+    assert(Config::write("mode",Standard) && !Config::read().useTV(true));
     assert(c.select(true).size() == QSize(3840,2160) && c.select(true).fps() == 60);
     assert(!Config::write("tvSize",7) && Config::write("mode",Portable));
     assert(!Config::read().useTV(true));
@@ -49,5 +64,8 @@ int main(int argc, char** argv) {
     assert(Config::write("logging",0));
     resetMetrics(); startMetrics(1280,800,90,25000); stopMetrics(false);
     assert(networkSummary()["count"]==1);
+#ifdef Q_OS_MACOS
+    QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).removeRecursively();
+#endif
     printf("PASS. Wi-Fi channel available: %s\n",summary.contains("channel")?"yes":"no");
 }

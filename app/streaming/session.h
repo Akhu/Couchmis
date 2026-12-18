@@ -376,6 +376,9 @@ private:
     bool m_ThreadedExec;
     bool m_UnexpectedTermination;
     Deck::DisplayWatch m_DisplayWatch;
+#ifdef Q_OS_MACOS
+    std::optional<QPoint> m_TvOrigin;
+#endif
     bool m_WatchDisplay = false;
     bool m_ChangedDisplay = false;
     SdlInputHandler* m_InputHandler;

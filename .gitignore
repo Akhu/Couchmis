@@ -96,3 +96,5 @@ __pycache__/
 .env.*
 /sessions/
 /screenshots/
+
+/build-macos/

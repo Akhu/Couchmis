@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1000 408" role="img" aria-labelledby="title description">
+<title id="title">Couchmis sur Steam Deck</title>
+<desc id="description">Le PC exécute le jeu. Apollo envoie image et son sur le réseau local à Couchmis sur Steam Deck. La télé est reliée par Dock HDMI. La manette se connecte au client, qui renvoie les commandes au PC.</desc>
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#343685"/><stop offset="1" stop-color="#fb8891"/></linearGradient>
+<g id="land">
+<path fill="url(#sky)" d="M0 0h200v100H0z"/>
+<circle cx="132" cy="43" r="23" fill="#ffda9d"/>
+<path d="M0 48l32-21 26 24 16-9 54 28 44-27 28 9v48H0z" fill="#725292"/>
+<path d="M0 53l31 11 25-8 43 20 34-7 32-16 35 13v34H0z" fill="#273966"/>
+<path d="M0 74l47 6 22-4 38 9 44-9 49-18v42H0z" fill="#0f2239"/>
+<path d="M95 77l42-3-18 6 36 7-35 13H81l45-12-19-7z" fill="#9fb4ff"/>
+<path d="M23 18h4m-2-2v4m65 8h4m-2-2v4m79-12h5m-2-2v4" stroke="#fff"/>
+</g>
+</defs>
+<rect width="1000" height="408" rx="24" fill="#101825"/>
+<g font-family="Arial, sans-serif" fill="#f3f7ff" text-anchor="middle">
+<text x="40" y="52" text-anchor="start" font-size="29" font-weight="bold">Jouer sur la TV avec un Steam Deck</text>
+<text x="956" y="50" text-anchor="end" font-weight="bold" font-size="19" fill="#9fb4ff">Couchmis</text>
+<path d="M40 77H960" stroke="#334359"/>
+<g stroke="#9fb3cb" stroke-width="3" fill="#213248">
+<rect x="77" y="108" width="89" height="126" rx="8"/>
+<path d="M94 109v124M107 122h26"/><circle cx="149" cy="122" r="3" fill="#9fb4ff"/>
+<g fill="#111a28" stroke="#9fb4ff"><circle cx="130" cy="157" r="19"/><circle cx="130" cy="204" r="19"/></g>
+<g fill="#4a6581" stroke="none"><circle cx="130" cy="157" r="8"/><circle cx="130" cy="204" r="8"/></g>
+</g>
+<rect x="396" y="131" width="208" height="88" rx="27" fill="#23344a" stroke="#b6c4d6" stroke-width="3"/>
+<use xlink:href="#land" transform="translate(443 139) scale(.57 .72)"/>
+<g fill="#0b1323" stroke="#a2b3cf" stroke-width="2"><circle cx="425" cy="156" r="8"/><circle cx="575" cy="181" r="8"/><rect x="411" y="188" width="19" height="17" rx="4"/><rect x="570" y="193" width="18" height="13" rx="3"/></g>
+<path d="M410 175h14m-7-7v14" stroke="#d3dfee" stroke-width="5"/><g fill="#9fb4ff"><circle cx="578" cy="148" r="3"/><circle cx="578" cy="162" r="3"/><circle cx="571" cy="155" r="3"/><circle cx="585" cy="155" r="3"/></g>
+<path d="M438 214h124l9 18H429z" fill="#526885"/><rect x="429" y="228" width="142" height="7" rx="3" fill="#94a7c3"/>
+<rect x="742" y="108" width="214" height="115" rx="6" fill="#0b101a" stroke="#aabed6" stroke-width="3"/>
+<use xlink:href="#land" x="749" y="115"/>
+<path d="M780 224l-10 12m148-12 10 12" stroke="#aabed6" stroke-width="5"/>
+<g stroke="#9fb4ff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M186 159H378l-10-8m10 8-10 8M621 159H724l-10-8m10 8-10 8"/>
+</g>
+<g fill="#9fb4ff" font-size="18" font-weight="bold"><text x="282" y="143">Image et son</text><text x="672" y="143" font-size="16">Dock HDMI</text></g>
+<path d="M378 188H186l10-8m-10 8 10 8" stroke="#ffc382" stroke-width="3" fill="none" stroke-linejoin="round"/>
+<text x="282" y="215" font-size="18" fill="#ffc382">Commandes</text>
+<g font-size="22" font-weight="bold"><text x="121" y="270">PC de jeu</text><text x="500" y="270">Steam Deck</text><text x="849" y="270">TV</text></g>
+<g fill="#bccce1" font-size="18"><text x="121" y="296">Apollo</text><text x="500" y="296">Couchmis</text><text x="849" y="296">Plein écran</text></g>
+<path d="M122 314v10h275v-10" stroke="#607893" stroke-width="2" fill="none"/>
+<text x="258" y="353" font-size="17" fill="#bccce1">Réseau local</text><text x="258" y="376" font-size="17" fill="#bccce1">Ethernet ou Wi-Fi</text>
+<g stroke="#ffc382" stroke-width="3" fill="none" stroke-linejoin="round">
+<path d="M500 337v-27l-7 8m7-8 7 8"/>
+<path d="M482 345q-12-1-16 12l-5 19q0 12 11 7l13-12h30l13 12q11 5 11-7l-5-19q-4-13-16-12z" fill="#392f30"/>
+<path d="M475 359h13m-6-6v12m33-4h3m3-6h3"/>
+</g>
+<text x="561" y="359" text-anchor="start" font-weight="bold" fill="#ffc382" font-size="19">Manette</text>
+<text x="561" y="382" text-anchor="start" fill="#bccce1" font-size="17">USB ou Bluetooth</text>
+</g>
+</svg>

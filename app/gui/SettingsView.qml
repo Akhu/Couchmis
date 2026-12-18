@@ -363,7 +363,7 @@ Item {
                     { icon: "streaming", label: qsTr("Streaming") },
                     { icon: "apps",      label: qsTr("App & UI") },
                     { icon: "advanced",  label: qsTr("Advanced") },
-                    { icon: "gamepad", label: qsTr("Steam Deck") },
+                    { icon: "gamepad", label: SystemProperties.displayServer === "macOS" ? qsTr("Mac") : qsTr("Steam Deck") },
                     { icon: "video", label: qsTr("Couch Mode") }
                 ]
                 delegate: Button {
@@ -3665,7 +3665,9 @@ Item {
                         running: padTest.visible
                         repeat: true
                         triggeredOnStart: true
-                        onTriggered: padTest.text = qsTr("Bluetooth • Pair in Steam → Settings → Bluetooth, then test LT / RT here. Steam Input may hide the connection type.") + "\n" + SdlGamepadKeyNavigation.controllerStatus()
+                        onTriggered: padTest.text = (SystemProperties.displayServer === "macOS" ?
+                            qsTr("Connect via USB or System Settings → Bluetooth, then test LT / RT here.") :
+                            qsTr("Bluetooth • Pair in Steam → Settings → Bluetooth, then test LT / RT here. Steam Input may hide the connection type.")) + "\n" + SdlGamepadKeyNavigation.controllerStatus()
                     }
                 }
 
@@ -4166,7 +4168,7 @@ Item {
                 }
                 Label {
                     width: parent.width
-                    text: qsTr("The actively maintained Apollo / Vibepollo game-streaming client for Linux and SteamOS.")
+                    text: qsTr("The actively maintained Apollo / Vibepollo game-streaming client for macOS, Linux and SteamOS.")
                     font.pixelSize: VbTokens.typeCaption
                     font.family: VbTokens.fontBody
                     wrapMode: Text.Wrap
@@ -4204,7 +4206,7 @@ Item {
 
                 Label {
                     width: parent.width
-                    text: qsTr("Couchmis is the Linux/SteamOS client for Apollo & Sunshine hosts. These open in your browser.")
+                    text: qsTr("Couchmis is a macOS, Linux and SteamOS client for Apollo & Sunshine hosts. These open in your browser.")
                     font.pixelSize: VbTokens.typeCaption
                     font.family: VbTokens.fontBody
                     wrapMode: Text.Wrap

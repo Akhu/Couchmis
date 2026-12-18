@@ -5,7 +5,8 @@ unix:!macx {
     TARGET = vibemis
 } else {
     # On macOS, this is the name displayed in the global menu bar
-    TARGET = Vibemis
+    macx: TARGET = Couchmis
+    else: TARGET = Vibemis
 }
 
 include(../globaldefs.pri)
@@ -604,19 +605,8 @@ win32 {
     QMAKE_LFLAGS += /MANIFEST:embed /MANIFESTINPUT:$${PWD}/Vibemis.exe.manifest
 }
 macx {
-    # Create Info.plist in object dir with the correct version string
-    system(cp $$PWD/Info.plist $$OUT_PWD/Info.plist)
-    system(sed -i -e 's/VERSION/$$cat(version.txt)/g' $$OUT_PWD/Info.plist)
-
-    QMAKE_INFO_PLIST = $$OUT_PWD/Info.plist
-
-    APP_BUNDLE_RESOURCES.files = vibemis.icns
-    APP_BUNDLE_RESOURCES.path = Contents/Resources
-
-    APP_BUNDLE_PLIST.files = $$OUT_PWD/Info.plist
-    APP_BUNDLE_PLIST.path = Contents
-
-    QMAKE_BUNDLE_DATA += APP_BUNDLE_RESOURCES APP_BUNDLE_PLIST
+    QMAKE_INFO_PLIST = $$PWD/Info.plist
+    ICON = vibemis.icns
 
     !disable-prebuilts {
         APP_BUNDLE_FRAMEWORKS.files = $$files(../libs/mac/Frameworks/*.framework, true) $$files(../libs/mac/lib/*.dylib, true)
