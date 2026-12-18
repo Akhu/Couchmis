@@ -16,7 +16,7 @@
 
 namespace {
 
-const char kAppName[] = "Vibemis";
+const char kAppName[] = "Couchmis";
 
 // Minimal, defensive binary-VDF (Steam shortcuts.vdf) node model.
 // type: 0x00 = map, 0x01 = string, 0x02 = int32.
@@ -198,7 +198,7 @@ QString ensureIconOnDisk()
     if (!QDir().mkpath(dir)) {
         return QString();
     }
-    QFile src(QStringLiteral(":/res/vibemis-mark-256.png"));
+    QFile src(QStringLiteral(":/res/couchmis-256.png"));
     if (!src.open(QIODevice::ReadOnly)) {
         return QString();
     }

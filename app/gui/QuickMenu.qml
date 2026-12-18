@@ -460,7 +460,7 @@ Rectangle {
             text: qsTr("Quit game")
             icon: "power"
             action: "quit"
-            description: qsTr("Quit the game on the host and return to Vibemis")
+            description: qsTr("Quit the game on the host and return to Couchmis")
         }
         ListElement {
             text: qsTr("Server commands")

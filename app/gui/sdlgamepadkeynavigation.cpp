@@ -3,6 +3,8 @@
 #include <QKeyEvent>
 #include <QGuiApplication>
 #include <QWindow>
+#include <QFile>
+#include <QFileInfo>
 
 #include "settings/mappingmanager.h"
 
@@ -238,6 +240,16 @@ void SdlGamepadKeyNavigation::onPollingTimerFired()
             }
             break;
         }
+        case SDL_CONTROLLERDEVICEREMOVED:
+            m_ButtonsDown.remove(event.cdevice.which);
+            for (int i = m_Gamepads.size() - 1; i >= 0; --i) {
+                auto gc = m_Gamepads.at(i);
+                if (SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(gc)) == event.cdevice.which) {
+                    m_Gamepads.removeAt(i);
+                    SDL_GameControllerClose(gc);
+                }
+            }
+            break;
         case SDL_CONTROLLERDEVICEADDED:
             SDL_GameController* gc = SDL_GameControllerOpen(event.cdevice.which);
             if (gc != nullptr) {
@@ -344,4 +356,29 @@ int SdlGamepadKeyNavigation::getConnectedGamepads()
     }
 
     return count;
+}
+
+// Steam Input may present a virtual pad. Only label a Bluetooth connection
+// when the Linux input bus confirms it. Never read or persist device addresses.
+QString SdlGamepadKeyNavigation::controllerStatus() const
+{
+    QStringList pads;
+    for (auto gc : m_Gamepads) {
+        if (!SDL_GameControllerGetAttached(gc)) continue;
+        QString label = tr("Pad %1").arg(pads.size() + 1);
+#if defined(Q_OS_LINUX) && SDL_VERSION_ATLEAST(2, 24, 0)
+        if (const char* path = SDL_GameControllerPath(gc)) {
+            const QString node = QFileInfo(QString::fromLocal8Bit(path)).fileName();
+            if (node.startsWith("event") || node.startsWith("js")) {
+                QFile bus("/sys/class/input/" + node + "/device/id/bustype");
+                if (bus.open(QIODevice::ReadOnly) && bus.readLine().trimmed() == "0005")
+                    label += " (Bluetooth)";
+            }
+        }
+#endif
+        if (SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 8000) label += "  LT";
+        if (SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 8000) label += "  RT";
+        pads.append(label);
+    }
+    return pads.isEmpty() ? tr("Waiting for a controller…") : pads.join("   ·   ");
 }

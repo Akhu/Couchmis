@@ -102,7 +102,7 @@ QVariantMap StreamingPreferences::deckNetwork() const {
 #define SER_KEEPAWAKE "keepawake"
 #define SER_REDUCEBITRATEONBATTERY "reducebitrateonbattery"
 #define SER_AUTORECONNECT "autoreconnect"
-#define SER_SEENWELCOMEHINT "seenwelcomehint"
+#define SER_SEENWELCOMEHINT "Couchmis/welcomeWithControllerTest"
 #define SER_LANGUAGE "language"
 #define SER_RENDERERBACKEND "rendererbackend"
 #define SER_QUICKMENUGAMEPADCOMBO "quickmenugamepadcombo"

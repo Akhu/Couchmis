@@ -6,14 +6,14 @@ cd "$root"
 dest=VibemisFlatpak
 id=io.github.akhu.VibemisDeck
 test -x "$dest/files/bin/vibemis"
-install -Dm644 "$src/app/res/vibemis-mark-256.png" "$dest/files/share/icons/hicolor/256x256/apps/$id.png"
+install -Dm644 "$src/app/res/couchmis-256.png" "$dest/files/share/icons/hicolor/256x256/apps/$id.png"
 install -Dm644 "$src/LICENSE" "$dest/files/share/licenses/$id/LICENSE"
 install -Dm644 "$root/SDL_ttf/LICENSE.txt" "$dest/files/share/licenses/$id/SDL_ttf.txt"
 mkdir -p "$dest/files/share/applications"
 cat >"$dest/files/share/applications/$id.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Vibemis Deck
+Name=Couchmis
 Exec=vibemis
 Icon=$id
 Categories=Game;Network;
@@ -27,5 +27,5 @@ flatpak build-finish --command=vibemis --share=network --share=ipc \
   --env=QT_QUICK_CONTROLS_STYLE=Material "$dest"
 fi
 flatpak build-export VibemisRepo "$dest"
-flatpak build-bundle VibemisRepo VibemisDeck.flatpak "$id"
-flatpak install --user --noninteractive --no-related --reinstall --bundle VibemisDeck.flatpak
+flatpak build-bundle VibemisRepo Couchmis.flatpak "$id"
+flatpak install --user --noninteractive --no-related --reinstall --bundle Couchmis.flatpak

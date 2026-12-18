@@ -1,10 +1,12 @@
-# Vibemis Deck
+<img src="app/res/couchmis-512.png" width="124" alt="Couchmis sofa and play icon">
+
+# Couchmis
 
 **One handheld, two screens, and a record of what happened when the stream stuttered.**
 
 [SteamOS · experimental](#status)  ·  [Build & install](#build--install)  ·  [Session logs](#session-logs)  ·  [Roadmap](#roadmap)  ·  [GPL v3](LICENSE)
 
-Vibemis Deck is an independent fork of [Vibemis](https://github.com/navyas321/vibemis).
+Couchmis is an independent fork of [Vibemis](https://github.com/navyas321/vibemis).
 It streams games from your own compatible host PC. We wanted to pick up a game on the
 couch, plug in a TV, and keep playing without rebuilding a video preset every time.
 We also wanted enough evidence to investigate a bad stream after the game ends.
@@ -19,6 +21,10 @@ We also wanted enough evidence to investigate a bad stream after the game ends.
 Open **Settings → Steam Deck** using Menu. Use the D-pad to move, A or Right to
 enter, Left/Right to adjust, B to return, and LB/RB to change categories.
 Use Steam + X for text input in Gaming Mode.
+
+### Bluetooth controllers
+
+Pair the controller in **Steam → Settings → Bluetooth**. Return to the welcome screen or **Settings → Input & gamepad**. Hold LT or RT to see which controller responds. Pads can connect or disconnect while the menu is open. Linux input devices with a confirmed Bluetooth bus get a Bluetooth label. Steam Input can present a virtual pad instead, so a numbered pad without a Bluetooth label is normal. Controller status is displayed locally and never included in the session diagnostics.
 
 - **Automatic** checks Linux display connectors. An active external HDMI, DP or DVI
   output selects TV, even when Gamescope presents a 720p window. A dock alone is insufficient.
@@ -41,17 +47,17 @@ With Flatpak and a user Flathub remote configured, run
 ```sh
 flatpak install --user flathub org.kde.Sdk//6.10 org.kde.Platform//6.10 org.freedesktop.Platform.codecs-extra//25.08-extra
 git clone --branch release-2.24.0 --depth 1 https://github.com/libsdl-org/SDL_ttf.git
-git clone --recursive --branch steamdeck https://github.com/Akhu/vibemis-deck.git
-cd vibemis-deck
+git clone --recursive --branch steamdeck https://github.com/Akhu/Couchmis.git
+cd Couchmis
 deck/build.sh
 deck/test.sh
 deck/package.sh
 flatpak run io.github.akhu.VibemisDeck
 ```
 
-The last script builds `../VibemisDeck.flatpak` and installs or replaces this user's
-Vibemis Deck package. It uses a separate settings and pairing store. In Desktop Mode,
-add Vibemis Deck to Steam as a non-Steam application and select a Gamepad layout.
+The last script builds `../Couchmis.flatpak` and installs or replaces this user's
+Couchmis package. The original Flatpak ID and data paths are retained so existing Vibemis Deck users keep their pairings and preferences. In Desktop Mode,
+add Couchmis to Steam as a non-Steam application and select a Gamepad layout.
 Pair your host in the client. See the [original project guide](https://github.com/navyas321/vibemis/tree/04beac9efeeafc89e9d66039840dec7936124c86)
 for host features. Its downloads and release notes apply to upstream.
 

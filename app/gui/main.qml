@@ -14,6 +14,7 @@ import UiSoundManager 1.0
 import Theme 1.0
 
 ApplicationWindow {
+    title: "Couchmis"
     property bool pollingActive: false
 
     // Set by SettingsView to force the back operation to pop all
@@ -286,7 +287,7 @@ ApplicationWindow {
         // 0-height / hidden header black-screens under the gamescope WSI path (verified on device:
         // 0.25.1 with the toolbar PRESENT rendered clean; 0.25.0 + 0.26.0 with it collapsed went
         // black). So it stays visible on every screen and renders that screen's header content
-        // (VIBEMIS wordmark on Computers; Back + title elsewhere). The redesign screens no longer draw
+        // (COUCHMIS wordmark on Computers; Back + title elsewhere). The redesign screens no longer draw
         // their own header BAR (only their body section title), so there is no double header.
         readonly property bool onPcView: qmltypeof(stackView.currentItem, "PcView")
         readonly property bool onSettings: qmltypeof(stackView.currentItem, "SettingsView")
@@ -335,7 +336,7 @@ ApplicationWindow {
             }
         }
 
-        // VIBEMIS wordmark (diamond + wordmark), shown on the Computers screen in place of a title,
+        // COUCHMIS wordmark (sofa + wordmark), shown on the Computers screen in place of a title,
         // matching the design header. Left-aligned at the HTML's 40px padding.
         Row {
             visible: toolBar.onPcView
@@ -343,15 +344,15 @@ ApplicationWindow {
             anchors.leftMargin: 40
             anchors.verticalCenter: parent.verticalCenter
             spacing: 11
-            Rectangle {
+            Image {
                 anchors.verticalCenter: parent.verticalCenter
-                width: 13; height: 13
-                color: VbTokens.accent
-                rotation: 45
+                width: 46; height: 46
+                source: "qrc:/res/couchmis-128.png"
+                mipmap: true
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "VIBEMIS"
+                text: "COUCHMIS"
                 font.family: VbTokens.fontDisplay
                 font.weight: Font.ExtraBold
                 font.pixelSize: 21
@@ -564,7 +565,7 @@ ApplicationWindow {
                 // an install failure falls back to the release page on its own.
                 ToolTip.text: AutoUpdateChecker.installing
                               ? qsTr("Downloading update…")
-                              : qsTr("Update available for Vibemis: Version %1 — tap to install").arg(AutoUpdateChecker.availableVersion)
+                              : qsTr("Update available for Couchmis: Version %1 — tap to install").arg(AutoUpdateChecker.availableVersion)
 
                 // Strictly-newer builds only (a channel-switch downgrade offer
                 // lives in Settings, not on the toolbar).
@@ -619,7 +620,7 @@ ApplicationWindow {
                     if (comp.status === Component.Ready) {
                         stackView.push(comp)
                     } else {
-                        SystemProperties.openUrl("https://github.com/navyas321/vibemis")
+                        SystemProperties.openUrl("https://github.com/Akhu/Couchmis")
                     }
                 }
 
@@ -673,10 +674,10 @@ ApplicationWindow {
 
     ErrorMessageDialog {
         id: noHwDecoderDialog
-        text: qsTr("No functioning hardware accelerated video decoder was detected by Vibemis. " +
+        text: qsTr("No functioning hardware accelerated video decoder was detected by Couchmis. " +
                    "Your streaming performance may be severely degraded in this configuration.")
         helpText: qsTr("Click the Help button for more information on solving this problem.")
-        helpUrl: "https://github.com/navyas321/vibemis"
+        helpUrl: "https://github.com/Akhu/Couchmis"
     }
 
     ErrorMessageDialog {
@@ -684,25 +685,25 @@ ApplicationWindow {
         text: qsTr("Hardware acceleration doesn't work on XWayland. Continuing on XWayland may result in poor streaming performance. " +
                    "Try running with QT_QPA_PLATFORM=wayland or switch to X11.")
         helpText: qsTr("Click the Help button for more information.")
-        helpUrl: "https://github.com/navyas321/vibemis"
+        helpUrl: "https://github.com/Akhu/Couchmis"
     }
 
     NavigableMessageDialog {
         id: wow64Dialog
         standardButtons: Dialog.Ok | Dialog.Cancel
-        text: qsTr("This version of Vibemis isn't optimized for your PC. Please download the '%1' version of Vibemis for the best streaming performance.").arg(SystemProperties.friendlyNativeArchName)
+        text: qsTr("This version of Couchmis isn't optimized for your PC. Please download the '%1' version of Couchmis for the best streaming performance.").arg(SystemProperties.friendlyNativeArchName)
         onAccepted: {
-            SystemProperties.openUrl("https://github.com/navyas321/vibemis/releases");
+            SystemProperties.openUrl("https://github.com/Akhu/Couchmis/releases");
         }
     }
 
     ErrorMessageDialog {
         id: unmappedGamepadDialog
         property string unmappedGamepads : ""
-        text: qsTr("Vibemis detected gamepads without a mapping:") + "\n" + unmappedGamepads
+        text: qsTr("Couchmis detected gamepads without a mapping:") + "\n" + unmappedGamepads
         helpTextSeparator: "\n\n"
         helpText: qsTr("Click the Help button for information on how to map your gamepads.")
-        helpUrl: "https://github.com/navyas321/vibemis"
+        helpUrl: "https://github.com/Akhu/Couchmis"
     }
 
     // This dialog appears when quitting via keyboard or gamepad button

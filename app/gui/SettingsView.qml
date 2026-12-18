@@ -1709,7 +1709,7 @@ Item {
                     ToolTip.delay: 1000
                     ToolTip.timeout: 5000
                     ToolTip.visible: hovered
-                    ToolTip.text: qsTr("When the network can't sustain the configured bitrate and the stream collapses, Vibemis automatically reconnects at a lower bitrate until the stream is usable. Your saved bitrate setting is never changed.")
+                    ToolTip.text: qsTr("When the network can't sustain the configured bitrate and the stream collapses, Couchmis automatically reconnects at a lower bitrate until the stream is usable. Your saved bitrate setting is never changed.")
                 }
 
                 // Vibemis (perf guidance): advise when the bitrate is set well above the recommended
@@ -2510,7 +2510,7 @@ Item {
                     ToolTip.delay: 1000
                     ToolTip.timeout: 5000
                     ToolTip.visible: hovered
-                    ToolTip.text: qsTr("If a stream ends unexpectedly (a network blip or the host waking), Vibemis will try to reconnect automatically.")
+                    ToolTip.text: qsTr("If a stream ends unexpectedly (a network blip or the host waking), Couchmis will try to reconnect automatically.")
                 }
             }
         }
@@ -2574,7 +2574,7 @@ Item {
                 spacing: VbTokens.space3
 
                 VbSectionHeader {
-                    text: qsTr("Vibemis Streaming Enhancements")
+                    text: qsTr("Couchmis Streaming Enhancements")
                 }
 
                 Label {
@@ -2804,7 +2804,7 @@ Item {
 
                 VbToggleRow {
                     id: muteOnFocusLossCheck
-                    text: qsTr("Mute audio stream when Vibemis is not the active window")
+                    text: qsTr("Mute audio stream when Couchmis is not the active window")
                     visible: SystemProperties.hasDesktopEnvironment
                     checked: StreamingPreferences.muteOnFocusLoss
                     onCheckedChanged: {
@@ -2814,7 +2814,7 @@ Item {
                     ToolTip.delay: 1000
                     ToolTip.timeout: 5000
                     ToolTip.visible: hovered
-                    ToolTip.text: qsTr("Mutes Vibemis's audio when you Alt+Tab out of the stream or click on a different window.")
+                    ToolTip.text: qsTr("Mutes Couchmis's audio when you Alt+Tab out of the stream or click on a different window.")
                 }
 
                 VbToggleRow {
@@ -2871,7 +2871,7 @@ Item {
                     ToolTip.delay: 1000
                     ToolTip.timeout: 5000
                     ToolTip.visible: hovered
-                    ToolTip.text: qsTr("Choose which local microphone Vibemis captures. Leave this on the default option to follow your system input device.")
+                    ToolTip.text: qsTr("Choose which local microphone Couchmis captures. Leave this on the default option to follow your system input device.")
                 }
 
                 Label {
@@ -3094,7 +3094,7 @@ Item {
                         if (StreamingPreferences.language !== new_language) {
                             StreamingPreferences.language = languageListModel.get(currentIndex).val
                             if (!StreamingPreferences.retranslate()) {
-                                ToolTip.show(qsTr("You must restart Vibemis for this change to take effect"), 5000)
+                                ToolTip.show(qsTr("You must restart Couchmis for this change to take effect"), 5000)
                             }
                             else {
                                 // Force the back operation to pop any AppView pages that exist.
@@ -3270,7 +3270,7 @@ Item {
                         ToolTip.delay: 1000
                         ToolTip.timeout: 5000
                         ToolTip.visible: hovered
-                        ToolTip.text: qsTr("Save all Vibemis settings to ~/vibemis-settings.ini for backup or to copy to another device.")
+                        ToolTip.text: qsTr("Save all Couchmis settings to ~/vibemis-settings.ini for backup or to copy to another device.")
                     }
 
                     Button {
@@ -3525,7 +3525,7 @@ Item {
                     ToolTip.timeout: 10000
                     ToolTip.visible: hovered
                     ToolTip.text: qsTr("This enables the capture of system-wide keyboard shortcuts like Alt+Tab that would normally be handled by the client OS while streaming.") + "\n\n" +
-                                  qsTr("NOTE: Certain keyboard shortcuts like Ctrl+Alt+Del on Windows cannot be intercepted by any application, including Vibemis.")
+                                  qsTr("NOTE: Certain keyboard shortcuts like Ctrl+Alt+Del on Windows cannot be intercepted by any application, including Couchmis.")
                 }
 
                 AutoResizingComboBox {
@@ -3652,6 +3652,21 @@ Item {
                     text: qsTr("Gamepad Settings")
                 }
 
+                Text {
+                    id: padTest
+                    width: parent.width
+                    color: VbTokens.accent
+                    font.pixelSize: VbTokens.typeBody
+                    wrapMode: Text.WordWrap
+                    Timer {
+                        interval: 150
+                        running: padTest.visible
+                        repeat: true
+                        triggeredOnStart: true
+                        onTriggered: padTest.text = qsTr("Bluetooth • Pair in Steam → Settings → Bluetooth, then test LT / RT here. Steam Input may hide the connection type.") + "\n" + SdlGamepadKeyNavigation.controllerStatus()
+                    }
+                }
+
                 // Expose the (previously hidden) gamepad remapping screen.
                 Button {
                     id: gamepadMapButton
@@ -3766,7 +3781,7 @@ Item {
 
                 VbToggleRow {
                     id: backgroundGamepadCheck
-                    text: qsTr("Process gamepad input when Vibemis is in the background")
+                    text: qsTr("Process gamepad input when Couchmis is in the background")
                     visible: SystemProperties.hasDesktopEnvironment
                     checked: StreamingPreferences.backgroundGamepad
                     onCheckedChanged: {
@@ -3776,7 +3791,7 @@ Item {
                     ToolTip.delay: 1000
                     ToolTip.timeout: 5000
                     ToolTip.visible: hovered
-                    ToolTip.text: qsTr("Allows Vibemis to capture gamepad inputs even if it's not the current window in focus")
+                    ToolTip.text: qsTr("Allows Couchmis to capture gamepad inputs even if it's not the current window in focus")
                 }
 
                 VbToggleRow {
@@ -3971,7 +3986,7 @@ Item {
                 spacing: VbTokens.space3
 
                 VbSectionHeader {
-                    text: qsTr("Vibemis Features")
+                    text: qsTr("Couchmis Features")
                 }
 
                 ClipboardSettings {
@@ -4014,7 +4029,7 @@ Item {
                     }
                     Button {
                         text: qsTr("One-command setup (guide)")
-                        onClicked: SystemProperties.openUrl("https://github.com/navyas321/vibemis/blob/vibemis-main/scripts/setup-tailscale.sh")
+                        onClicked: SystemProperties.openUrl("https://github.com/Akhu/Couchmis/blob/steamdeck/scripts/setup-tailscale.sh")
                         visible: SystemProperties.hasBrowser
                     }
                     // Vibemis: check the tailnet status in-app (no terminal needed).
@@ -4076,7 +4091,7 @@ Item {
                 Repeater {
                     width: parent.width
                     model: [
-                        { k: qsTr("Vibemis version"), v: SystemProperties.versionString },
+                        { k: qsTr("Couchmis version"), v: SystemProperties.versionString },
                         { k: qsTr("Architecture"),    v: SystemProperties.friendlyNativeArchName },
                         { k: qsTr("SteamOS / gamescope"), v: SystemProperties.isSteamDeck ? qsTr("Yes") : qsTr("No") },
                         { k: qsTr("Display server"),  v: SystemProperties.displayServer },
@@ -4142,7 +4157,7 @@ Item {
 
                 Label {
                     width: parent.width
-                    text: qsTr("Vibemis %1").arg(SystemProperties.versionString)
+                    text: qsTr("Couchmis %1").arg(SystemProperties.versionString)
                     font.pixelSize: VbTokens.typeBody
                     font.bold: true
                     wrapMode: Text.Wrap
@@ -4157,7 +4172,7 @@ Item {
                 }
                 Label {
                     width: parent.width
-                    text: "<a href=\"https://github.com/navyas321/vibemis\">github.com/navyas321/vibemis</a>"
+                    text: "<a href=\"https://github.com/Akhu/Couchmis\">github.com/Akhu/Couchmis</a>"
                     onLinkActivated: SystemProperties.openUrl(link)
                     font.pixelSize: VbTokens.typeCaption
                     font.family: VbTokens.fontBody
@@ -4187,7 +4202,7 @@ Item {
 
                 Label {
                     width: parent.width
-                    text: qsTr("Vibemis is the Linux/SteamOS client for Apollo & Sunshine hosts. These open in your browser.")
+                    text: qsTr("Couchmis is the Linux/SteamOS client for Apollo & Sunshine hosts. These open in your browser.")
                     font.pixelSize: VbTokens.typeCaption
                     font.family: VbTokens.fontBody
                     wrapMode: Text.Wrap
@@ -4195,12 +4210,12 @@ Item {
                 }
 
                 Button {
-                    text: qsTr("Vibemis on GitHub")
-                    onClicked: SystemProperties.openUrl("https://github.com/navyas321/vibemis")
+                    text: qsTr("Couchmis on GitHub")
+                    onClicked: SystemProperties.openUrl("https://github.com/Akhu/Couchmis")
                 }
                 Button {
                     text: qsTr("Install guide (README)")
-                    onClicked: SystemProperties.openUrl("https://github.com/navyas321/vibemis#readme")
+                    onClicked: SystemProperties.openUrl("https://github.com/Akhu/Couchmis#readme")
                 }
                 Button {
                     text: qsTr("Remote play over Tailscale — setup")

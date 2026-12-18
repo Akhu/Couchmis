@@ -3,6 +3,7 @@ import QtQuick.Controls 2.5
 import QtQuick.Layouts 1.2
 
 import StreamingPreferences 1.0
+import SdlGamepadKeyNavigation 1.0
 import Vibemis.Redesign 1.0
 
 // First-run welcome sheet (test132, BL-2107 / docs/design/specs/onboarding-first-run.md).
@@ -15,6 +16,14 @@ import Vibemis.Redesign 1.0
 // opens from its own Component.onCompleted, so it does not touch the main startup logic.
 NavigableDialog {
     id: welcomeSheet
+    property string padStatus: ""
+    Timer {
+        interval: 150
+        running: welcomeSheet.visible
+        triggeredOnStart: true
+        repeat: true
+        onTriggered: welcomeSheet.padStatus = SdlGamepadKeyNavigation.controllerStatus()
+    }
 
     // Custom Ⓐ Get started pill lives in the content (per the design) — no stock button box.
     // Ⓑ / Esc (gamepad B maps to Escape) rejects via closePolicy.
@@ -102,20 +111,20 @@ NavigableDialog {
         width: parent ? parent.width : 640
         spacing: VbTokens.space5      // 24
 
-        // ---- Header: accent diamond + VIBEMIS wordmark, then the welcome title ----
+        // ---- Header: sofa icon + COUCHMIS wordmark, then the welcome title ----
         ColumnLayout {
             Layout.fillWidth: true
             spacing: VbTokens.space2  // 8
             RowLayout {
                 spacing: VbTokens.space2
-                Rectangle {
-                    width: 13; height: 13
-                    color: VbTokens.accent
-                    rotation: 45
+                Image {
+                    width: 46; height: 46
+                    source: "qrc:/res/couchmis-128.png"
+                    mipmap: true
                     Layout.alignment: Qt.AlignVCenter
                 }
                 Text {
-                    text: "VIBEMIS"
+                    text: "COUCHMIS"
                     font.family: VbTokens.fontDisplay
                     font.weight: Font.ExtraBold
                     font.pixelSize: VbTokens.sizeWordmark      // 21
@@ -125,7 +134,7 @@ NavigableDialog {
                 }
             }
             Text {
-                text: qsTr("Welcome to Vibemis")
+                text: qsTr("Welcome to Couchmis")
                 font.family: VbTokens.fontDisplay
                 font.weight: Font.Bold
                 font.pixelSize: VbTokens.typeDisplay           // 34
@@ -195,14 +204,13 @@ NavigableDialog {
             InfoRow {
                 glyph: "apps"
                 title: qsTr("Add to Steam")
-                sub: qsTr("On Steam Deck / SteamOS, add Vibemis to Steam from Desktop Mode so it appears in Game Mode.")
+                sub: qsTr("On Steam Deck / SteamOS, add Couchmis to Steam from Desktop Mode so it appears in Game Mode.")
             }
 
-            // 3) Settings.
             InfoRow {
-                glyph: "advanced"
-                title: qsTr("Settings")
-                sub: qsTr("Set resolution, FPS, video scaling and more in Settings.")
+                glyph: "gamepad"
+                title: qsTr("Bluetooth controller") + "   ·   " + welcomeSheet.padStatus
+                sub: qsTr("Pair in Steam → Settings → Bluetooth. Return here and squeeze either trigger to test. Steam Input can hide the connection type.")
             }
         }
 

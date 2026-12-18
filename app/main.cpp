@@ -1369,9 +1369,10 @@ int main(int argc, char *argv[])
     // Multi-resolution QIcon so window managers pick the right size.
     {
         QIcon vbIcon;
-        vbIcon.addFile(QStringLiteral(":/res/vibemis-mark-128.png"), QSize(128, 128));
-        vbIcon.addFile(QStringLiteral(":/res/vibemis-mark-256.png"), QSize(256, 256));
-        vbIcon.addFile(QStringLiteral(":/res/vibemis-mark-512.png"), QSize(512, 512));
+        vbIcon.addFile(QStringLiteral(":/res/couchmis-128.png"), QSize(128, 128));
+        vbIcon.addFile(QStringLiteral(":/res/couchmis-256.png"), QSize(256, 256));
+        vbIcon.addFile(QStringLiteral(":/res/couchmis-512.png"), QSize(512, 512));
+        app.setApplicationDisplayName("Couchmis");
         app.setWindowIcon(vbIcon);
     }
 #endif
