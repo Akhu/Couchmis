@@ -8,3 +8,6 @@
 [submodule "app/SDL_GameControllerDB"]
 	path = app/SDL_GameControllerDB
 	url = https://github.com/gabomdq/SDL_GameControllerDB.git
+[submodule "android-moonlight-core"]
+	path = android/app/src/main/jni/moonlight-core/moonlight-common-c
+	url = https://github.com/ClassicOldSong/moonlight-common-c

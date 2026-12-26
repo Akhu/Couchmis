@@ -1,0 +1,19 @@
+# Couchmis Android — Artemis base
+
+The Android client is based on [Artemis (ClassicOldSong/moonlight-android)](https://github.com/ClassicOldSong/moonlight-android), itself derived from Moonlight Android. The initial import is the stable upstream tag `v20.2.6` at commit `4de0227fb6ae5c9ad9f7cc486aed7c3571f5f62f`. The upstream Git history and `LICENSE.txt` (GPL-3.0) are retained; the desktop client remains at the repository root.
+
+## Build
+
+From the Couchmis repository root:
+
+```sh
+git submodule update --init --recursive
+cd android
+./gradlew :app:assembleNonRoot_gameDebug
+```
+
+Use JDK 17, Android SDK 36 and NDK 27.0.12077973. The root `.gitmodules` contains the prefixed Android native dependency; do not substitute the desktop moonlight-common-c fork for it.
+
+## Scope
+
+This is the upstream baseline, not a feature-complete Android port. The next phase is to establish an Android-specific Couchmis identity, reproduce the Couchmis UI and port the automatic handheld/TV profiles, resolution/refresh-rate/bitrate settings, controller navigation and tests, and local Wi-Fi/stream diagnostics. Preserve Artemis's native decoder, pairing, streaming and input paths. Validate on a physical Android device and external display before calling this a complete port.
