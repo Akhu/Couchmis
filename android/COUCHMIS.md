@@ -12,7 +12,9 @@ cd android
 ./gradlew :app:assembleNonRoot_gameDebug
 ```
 
-Use JDK 17, Android SDK 36 and NDK 27.0.12077973. The root `.gitmodules` contains the prefixed Android native dependency; do not substitute the desktop moonlight-common-c fork for it.
+Use JDK 17, Android SDK 36 and NDK 27.0.12077973. Keep the checkout in a path without spaces: ndk-build cannot configure the native sources under a path such as `Side Projects`. The root `.gitmodules` contains the prefixed Android native dependency; do not substitute the desktop moonlight-common-c fork for it.
+
+The upstream test suite initially had five failing Robolectric tests: two unattached Application instances, the wrong layout theme and two obsolete ImageButton casts. The test harness has been corrected to match the actual app lifecycle, theme and clickable views without changing the streaming runtime. All 51 non-root unit tests passed on JDK 17.
 
 ## Scope
 
