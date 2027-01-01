@@ -50,7 +50,7 @@ Column {
     }
     Text {
         color: VbTokens.accent
-        font.pixelSize: 18
+        font.pixelSize: VbTokens.typeMeta
         text: (config.external ? qsTr("External display") : qsTr("Internal display")) + "   →   " +
               (config.mode === 3 ? modes[3] : (config.useTV ? "TV" : modes[1]) + "   ·   " +
                config.sizes[config[target+"Size"]] + "   ·   " + config.rates[config[target+"Rate"]] +
@@ -62,31 +62,33 @@ Column {
         delegate: Button {
             id: row
             width: panel.width
-            height: 45
+            height: VbTokens.rowH
             activeFocusOnTab: true
             Accessible.name: panel.labels[index] + " " + panel.value(panel.keys[index])
             onClicked: panel.change(index,1)
             background: Rectangle {
-                radius: 8
-                color: row.activeFocus ? "#173943" : "#1d2431"
-                border.color: row.activeFocus || row.hovered ? VbTokens.accent : "transparent"
-                border.width: 2
+                radius: VbTokens.radiusRow
+                color: row.activeFocus ? VbTokens.focusBg : (row.hovered ? VbTokens.surface2 : VbTokens.surface)
+                Behavior on color { ColorAnimation { duration: VbTokens.motionFocus; easing.type: VbTokens.easeOut } }
             }
             contentItem: Item {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    x: 10
+                    x: VbTokens.px(24)
                     text: panel.labels[index]
-                    color: VbTokens.text
-                    font.pixelSize: 18
+                    color: row.activeFocus ? VbTokens.focusInk : VbTokens.ink
+                    font.family: VbTokens.fontText
+                    font.weight: Font.Medium
+                    font.pixelSize: VbTokens.typeRow
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.right: parent.right
-                    anchors.rightMargin: 10
+                    anchors.rightMargin: VbTokens.px(24)
                     text: "‹   " + panel.value(panel.keys[index]) + "   ›"
-                    color: VbTokens.accent
-                    font.pixelSize: 18
+                    color: row.activeFocus ? VbTokens.focusInk : VbTokens.ink2
+                    font.family: VbTokens.fontText
+                    font.pixelSize: VbTokens.typeMeta
                 }
             }
             Keys.onPressed: function(event) {
@@ -105,8 +107,8 @@ Column {
         visible: panel.tv
         width: panel.width
         wrapMode: Text.WordWrap
-        font.pixelSize: 17
-        color: "#b2bfd1"
+        font.pixelSize: VbTokens.typeMeta
+        color: VbTokens.ink2
         text: config.mode === 0 ? qsTr("Automatic uses the TV profile when an external display is active. ") +
             (config.reconnect ? qsTr("After 3 seconds, Couchmis reconnects to the running game.") : qsTr("Changes apply on the next stream.")) :
             config.mode === 2 ? qsTr("The TV profile is forced, even without an external display.") :
@@ -117,7 +119,7 @@ Column {
         visible: panel.tv
         width: panel.width
         wrapMode: Text.WordWrap
-        font.pixelSize: 17
+        font.pixelSize: VbTokens.typeMeta
         color: VbTokens.accent
         Timer {
             interval: 150
@@ -129,8 +131,8 @@ Column {
     }
     Text {
         visible: panel.tv
-        color: "#b2bfd1"
-        font.pixelSize: 16
+        color: VbTokens.ink2
+        font.pixelSize: VbTokens.typeHelp
         text: windows ? qsTr("Use Gamepad mode or connect a controller in Windows Bluetooth settings.") :
               mac ? qsTr("Connect via USB or System Settings → Bluetooth. Test both triggers above.") :
               qsTr("Pair a controller in Steam → Settings → Bluetooth. Set game resolution to Native for 4K.")
@@ -138,15 +140,15 @@ Column {
     Text {
         visible: !panel.tv && !panel.mac && !panel.windows
         color: VbTokens.text
-        font.pixelSize: 17
+        font.pixelSize: VbTokens.typeMeta
         text: link.channel ? [link.wifi || "Wi-Fi", link.band, qsTr("Channel") + " " + link.channel,
               link.signal_dbm !== undefined ? link.signal_dbm + " dBm" : "—",
               "↓ " + (link.rx_mbps || "—") + "   ↑ " + (link.tx_mbps || "—") + " Mbps"].join("   ·   ")
               : qsTr("Wi-Fi metrics unavailable")
     }
     Text {
-        color: "#b2bfd1"
-        font.pixelSize: 16
+        color: VbTokens.ink2
+        font.pixelSize: VbTokens.typeHelp
         visible: !panel.tv
         property var last: panel.link.last
         text: last && last.rtp_received !== undefined ?

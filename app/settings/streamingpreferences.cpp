@@ -65,6 +65,9 @@ QVariantMap StreamingPreferences::deckNetwork() const {
 #define SER_HEIGHT "height"
 #define SER_UI_SHOWHINTS "uishowhints"
 #define SER_UI_ACCENTINDEX "uiaccentindex"
+#define SER_UI_THEME "uitheme"
+#define SER_UI_SCALEINDEX "uiscaleindex"
+#define SER_UI_GLYPHFAMILY "uiglyphfamily"
 #define SER_UISOUNDS "uisounds"
 #define SER_FPS "fps"
 #define SER_BITRATE "bitrate"
@@ -289,6 +292,9 @@ void StreamingPreferences::reload()
     enableHdr = settings.value(SER_HDR, false).toBool();
     uiShowHints = settings.value(SER_UI_SHOWHINTS, true).toBool();
     uiAccentIndex = qBound(0, settings.value(SER_UI_ACCENTINDEX, 0).toInt(), 3);
+    uiTheme = qBound(0, settings.value(SER_UI_THEME, 0).toInt(), 1);
+    uiScaleIndex = qBound(0, settings.value(SER_UI_SCALEINDEX, 1).toInt(), 4);
+    uiGlyphFamily = qBound(0, settings.value(SER_UI_GLYPHFAMILY, 0).toInt(), 5);
     uiSounds = settings.value(SER_UISOUNDS, true).toBool();
     displayHdrCapability = settings.value(SER_DISPLAY_HDR_CAPABILITY, true).toBool();
     hdrTonemapping = settings.value(SER_HDR_TONEMAP, false).toBool();
@@ -524,6 +530,9 @@ void StreamingPreferences::save()
     settings.setValue(SER_HDR, enableHdr);
     settings.setValue(SER_UI_SHOWHINTS, uiShowHints);
     settings.setValue(SER_UI_ACCENTINDEX, uiAccentIndex);
+    settings.setValue(SER_UI_THEME, uiTheme);
+    settings.setValue(SER_UI_SCALEINDEX, uiScaleIndex);
+    settings.setValue(SER_UI_GLYPHFAMILY, uiGlyphFamily);
     settings.setValue(SER_UISOUNDS, uiSounds);
     settings.setValue(SER_DISPLAY_HDR_CAPABILITY, displayHdrCapability);
     settings.setValue(SER_HDR_TONEMAP, hdrTonemapping);

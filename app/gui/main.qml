@@ -3,6 +3,7 @@ import QtQuick.Controls 2.2
 import QtQuick.Layouts 1.3
 import QtQuick.Window 2.2
 import QtQuick.Controls.Material 2.2
+import QtQuick.Shapes 1.15
 import Vibemis.Redesign 1.0
 
 import ComputerManager 1.0
@@ -28,12 +29,120 @@ ApplicationWindow {
     // on a desktop; 720 is a saner minimum. Handhelds fill the screen (see Component.onCompleted).
     height: 720
 
+    // The ground shows through while screens cross-fade on push / pop: keep it the theme ground.
+    background: Rectangle { color: VbTokens.ground }
+
+    // ---- Header pieces (used by the global toolbar below) ----
+
+    // A stroked line icon from an SVG path (24-unit artwork unless viewBox says otherwise),
+    // recoloured through `color` so it follows the theme and the inverse focus.
+    component LineIcon: Item {
+        id: lineIcon
+        property string path: ""
+        property color color: VbTokens.ink
+        property real viewBox: 24
+        property real strokeWidth: 2
+        property int size: 24
+        implicitWidth: size
+        implicitHeight: size
+        Shape {
+            width: lineIcon.viewBox
+            height: lineIcon.viewBox
+            scale: lineIcon.size / lineIcon.viewBox
+            transformOrigin: Item.TopLeft
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: lineIcon.color
+                strokeWidth: lineIcon.strokeWidth
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+                joinStyle: ShapePath.RoundJoin
+                PathSvg { path: lineIcon.path }
+            }
+        }
+    }
+
+    // Quiet header button: no fill at rest, an icon (and optional label) in ink2. Focused, it turns
+    // into the inverse of the ground with a ring outside a gap and a small lift, like every tile.
+    // Its size is capped so button + ring + lift always fit the constant 84 px toolbar.
+    component HeaderButton: NavigableToolButton {
+        id: hb
+        property string iconPath: ""
+        property string label: ""
+        property real maxLabelWidth: 600
+        readonly property int ringOut: VbTokens.focusRingGap + VbTokens.focusRingWidth
+        readonly property int box: Math.max(36, Math.min(VbTokens.px(56), 78 - 2 * ringOut))
+        readonly property color fg: activeFocus ? VbTokens.focusInk : (hovered ? VbTokens.ink : VbTokens.ink2)
+
+        implicitHeight: box
+        implicitWidth: label !== "" ? hbRow.implicitWidth + box * 0.6 : box
+        Layout.maximumWidth: implicitWidth
+
+        scale: activeFocus ? VbTokens.focusLift : 1.0
+        Behavior on scale { NumberAnimation { duration: VbTokens.motionFocus; easing.type: VbTokens.easeOut } }
+
+        background: Item {
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: -hb.ringOut
+                radius: height / 2
+                color: "transparent"
+                border.width: VbTokens.focusRingWidth
+                border.color: VbTokens.focusBg
+                antialiasing: true
+                opacity: hb.activeFocus ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: VbTokens.motionFocus; easing.type: VbTokens.easeOut } }
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: height / 2
+                antialiasing: true
+                color: hb.activeFocus ? VbTokens.focusBg : (hb.hovered ? VbTokens.surface : "transparent")
+                Behavior on color { ColorAnimation { duration: VbTokens.motionFocus; easing.type: VbTokens.easeOut } }
+            }
+        }
+
+        contentItem: Item {
+            Row {
+                id: hbRow
+                anchors.centerIn: parent
+                spacing: VbTokens.px(10)
+                LineIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: hb.iconPath !== ""
+                    path: hb.iconPath
+                    color: hb.fg
+                    size: Math.round(hb.box * 0.5)
+                }
+                Text {
+                    id: hbLabel
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: hb.label !== ""
+                    width: Math.min(implicitWidth, Math.max(0, hb.maxLabelWidth))
+                    text: hb.label
+                    color: hb.fg
+                    font.family: VbTokens.fontText
+                    font.pixelSize: Math.min(VbTokens.typeRow, Math.round(hb.box * 0.6))
+                    elide: Text.ElideRight
+                }
+            }
+        }
+    }
+
     // Single launcher-wide choke point for the focus-move tick — every
     // d-pad/stick/arrow/Tab move lands here as an activeFocusItem change
     // (SdlGamepadKeyNavigation already translates gamepad input to key events).
     // Null transitions are window activation / view teardown, not navigation,
     // so both endpoints must be real items before the tick plays.
     property Item vbPreviousFocusItem: null
+
+    // Every token size is authored for 1080p and follows the window height.
+    Binding {
+        target: VbTokens
+        property: "viewportHeight"
+        value: window.height
+    }
     onActiveFocusItemChanged: {
         if (activeFocusItem && vbPreviousFocusItem) {
             UiSoundManager.focusMoved()
@@ -47,14 +156,15 @@ ApplicationWindow {
         // in order to improve contrast between GFE's placeholder box art
         // and the background of the app grid.
         if (SystemProperties.usesMaterial3Theme) {
-            Material.background = Theme.background
+            Material.background = Qt.binding(function() { return Theme.background })
         }
 
         // Bridge the Material style to the Vibemis design tokens so the
         // Material-styled pages (Computers grid, App grid, dialogs) share the same
         // accent/background system as the token-native pages. See docs/DESIGN_SYSTEM.md.
-        Material.theme = Material.Dark
-        Material.accent = Theme.accent
+        // TV redesign: Material follows the Couchmis theme (Settings > Interface > Theme).
+        Material.theme = Qt.binding(function() { return VbTokens.light ? Material.Light : Material.Dark })
+        Material.accent = Qt.binding(function() { return Theme.accent })
 
         SdlGamepadKeyNavigation.enable()
     }
@@ -179,6 +289,46 @@ ApplicationWindow {
         Keys.onHangupPressed: {
             settingsButton.clicked()
         }
+
+        // Screen push / pop: the new screen slides in from 6 % of the width while fading in, the
+        // old one slides 6 % the other way while fading out. 240 ms OutQuint (motionPush); a zero
+        // duration (reduced motion) just cuts. Animators run on the render thread.
+        pushEnter: Transition {
+            ParallelAnimation {
+                NumberAnimation { property: "x"; from: stackView.width * 0.06; to: 0; duration: VbTokens.motionPush; easing.type: VbTokens.easeOutStrong }
+                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: VbTokens.motionPush; easing.type: VbTokens.easeOutStrong }
+            }
+        }
+        pushExit: Transition {
+            ParallelAnimation {
+                NumberAnimation { property: "x"; from: 0; to: -stackView.width * 0.06; duration: VbTokens.motionPush; easing.type: VbTokens.easeOutStrong }
+                NumberAnimation { property: "opacity"; from: 1; to: 0; duration: VbTokens.motionPush; easing.type: VbTokens.easeOutStrong }
+            }
+        }
+        popEnter: Transition {
+            ParallelAnimation {
+                NumberAnimation { property: "x"; from: -stackView.width * 0.06; to: 0; duration: VbTokens.motionPush; easing.type: VbTokens.easeOutStrong }
+                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: VbTokens.motionPush; easing.type: VbTokens.easeOutStrong }
+            }
+        }
+        popExit: Transition {
+            ParallelAnimation {
+                NumberAnimation { property: "x"; from: 0; to: stackView.width * 0.06; duration: VbTokens.motionPush; easing.type: VbTokens.easeOutStrong }
+                NumberAnimation { property: "opacity"; from: 1; to: 0; duration: VbTokens.motionPush; easing.type: VbTokens.easeOutStrong }
+            }
+        }
+        replaceEnter: Transition {
+            ParallelAnimation {
+                NumberAnimation { property: "x"; from: stackView.width * 0.06; to: 0; duration: VbTokens.motionPush; easing.type: VbTokens.easeOutStrong }
+                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: VbTokens.motionPush; easing.type: VbTokens.easeOutStrong }
+            }
+        }
+        replaceExit: Transition {
+            ParallelAnimation {
+                NumberAnimation { property: "x"; from: 0; to: -stackView.width * 0.06; duration: VbTokens.motionPush; easing.type: VbTokens.easeOutStrong }
+                NumberAnimation { property: "opacity"; from: 1; to: 0; duration: VbTokens.motionPush; easing.type: VbTokens.easeOutStrong }
+            }
+        }
     }
 
     // This timer keeps us polling for 5 minutes of inactivity
@@ -272,31 +422,29 @@ ApplicationWindow {
 
     header: ToolBar {
         id: toolBar
-        // Redesign: EVERY redesigned launcher screen (Computers, App grid, Settings, Help)
-        // carries its OWN per-screen header (wordmark/back + title + icon buttons + hint bar), matching
-        // the design previews. So the global toolbar is collapsed on all of them — the previews
-        // show only per-screen chrome, never a global bar.
+        // BLACK-SCREEN SAFETY — read before touching the height.
+        // The global ApplicationWindow toolbar is ALWAYS PRESENT at a CONSTANT 84 px and IS the
+        // per-screen header. It must never collapse to 0, hide, or change height at startup: resizing
+        // the window's content during Vulkan swapchain creation under gamescope ("Destroying swapchain:
+        // (nil)") black-screens the app (verified on device: 0.25.1 with the toolbar PRESENT rendered
+        // clean; 0.25.0 + 0.26.0 with it collapsed went black). That is also why the height is a
+        // literal and NOT bound to VbTokens.px() / the window size / the interface size: any of those
+        // can change during the first frames. The contents scale; the bar does not.
+        // (The streaming segues still toggle `toolBar.visible` themselves, after the window is stable.)
         //
-        // BLACK-SCREEN SAFETY (the 0.25.0 gamescope/WSI regression): collapsing the toolbar 60->0 on the
-        // STARTUP screen resized the window during Vulkan swapchain creation -> "Destroying swapchain:
-        // (nil)" -> black. The fix here is to make `redesignScreen` DEFAULT-TRUE — collapsed when
-        // currentItem is still null (startup) AND on every redesign screen — so the toolbar is height 0
-        // from the very first frame and NEVER transitions 60->0 at startup. It expands to 60 only for the
-        // legacy fullscreen stream/quit segues, whose transitions happen after the window is stable and
-        // on a separate render path. Verified on device: the Computers screen renders (not black) under gamescope.
-        // Redesign header architecture (BLACK-SCREEN FIX): the global ApplicationWindow toolbar is
-        // ALWAYS PRESENT at 84px and IS the per-screen header. It must never collapse to height 0 — a
-        // 0-height / hidden header black-screens under the gamescope WSI path (verified on device:
-        // 0.25.1 with the toolbar PRESENT rendered clean; 0.25.0 + 0.26.0 with it collapsed went
-        // black). So it stays visible on every screen and renders that screen's header content
-        // (COUCHMIS wordmark on Computers; Back + title elsewhere). The redesign screens no longer draw
-        // their own header BAR (only their body section title), so there is no double header.
+        // Contents: Hosts shows the couch mark + "couchmis" on the left; every other screen shows a
+        // back crumb (chevron + where you are, e.g. the host name on Apps). The clock sits on the
+        // right after a few quiet icon buttons. Same ground as the screens, no divider.
         readonly property bool onPcView: qmltypeof(stackView.currentItem, "PcView")
         readonly property bool onSettings: qmltypeof(stackView.currentItem, "SettingsView")
         readonly property bool onHelp: qmltypeof(stackView.currentItem, "VbHelpView")
         readonly property bool onAppView: qmltypeof(stackView.currentItem, "AppView")
+        readonly property string crumbText: onSettings ? ""
+                                          : onHelp ? qsTr("Help")
+                                          : (stackView.currentItem ? stackView.currentItem.objectName : "")
         height: 84
         visible: true
+        padding: 0
         anchors.topMargin: 0
         anchors.bottomMargin: 0
 
@@ -322,77 +470,50 @@ ApplicationWindow {
             }
         }
 
-        // Redesign: dark token-styled surface. This global toolbar stays visible on the home screens
-        // (1a Computers / 1b app grid) — where it can't collapse without resizing the window during
-        // gamescope swapchain creation (the 0.25.0 black-screen cause) — so it must LOOK like the
-        // redesign rather than the default Material indigo, which read as an "ugly blue" header
-        // clashing with the dark UI below it. Height is constant on the home screens (no runtime
-        // geometry change) so the black-screen fix is preserved.
         background: Rectangle {
-            color: VbTokens.bgWindow
-            Rectangle {
-                anchors.bottom: parent.bottom
-                width: parent.width
-                height: 1
-                color: VbTokens.strokeSoft
-            }
-        }
-
-        // COUCHMIS wordmark (sofa + wordmark), shown on the Computers screen in place of a title,
-        // matching the design header. Left-aligned at the HTML's 40px padding.
-        Row {
-            visible: toolBar.onPcView
-            anchors.left: parent.left
-            anchors.leftMargin: 40
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 11
-            Image {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 46; height: 46
-                source: "qrc:/res/couchmis-128.png"
-                mipmap: true
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "COUCHMIS"
-                font.family: VbTokens.fontDisplay
-                font.weight: Font.ExtraBold
-                font.pixelSize: 21
-                font.letterSpacing: 3
-                color: VbTokens.text
-            }
-        }
-
-        Label {
-            id: titleLabel
-            // Hidden on Computers (the wordmark stands in) and on the App grid (which shows a
-            // left-aligned host + status block instead). On Settings/Help it shows the screen name;
-            // the streaming segues keep their default objectName title.
-            visible: !toolBar.onPcView && !toolBar.onAppView && toolBar.width > 700
-            anchors.fill: parent
-            text: toolBar.onSettings ? qsTr("Settings")
-                : toolBar.onHelp ? qsTr("Help")
-                : stackView.currentItem ? stackView.currentItem.objectName : ""
-            font.pointSize: 20
-            font.family: VbTokens.fontDisplay
-            font.weight: Font.Bold
-            color: VbTokens.text
-            elide: Label.ElideRight
-            horizontalAlignment: Qt.AlignHCenter
-            verticalAlignment: Qt.AlignVCenter
+            color: VbTokens.ground
         }
 
         RowLayout {
-            spacing: 10
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
             anchors.fill: parent
+            anchors.leftMargin: VbTokens.safeX
+            anchors.rightMargin: VbTokens.safeX
+            spacing: VbTokens.px(16)
 
-            NavigableToolButton {
+            // Hosts: couch mark + wordmark.
+            Row {
+                visible: toolBar.onPcView
+                Layout.alignment: Qt.AlignVCenter
+                spacing: VbTokens.px(14)
+                LineIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    viewBox: 32
+                    strokeWidth: 2.4
+                    size: VbTokens.px(34)
+                    color: VbTokens.ink
+                    path: "M6 17v-4a3 3 0 0 1 3 -3h14a3 3 0 0 1 3 3v4 M4 17a2 2 0 0 1 4 0v3h16v-3a2 2 0 0 1 4 0v6H4z M7 23v2.5 M25 23v2.5"
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "couchmis"
+                    color: VbTokens.ink
+                    font.family: VbTokens.fontText
+                    font.weight: Font.DemiBold
+                    font.pixelSize: VbTokens.px(30)
+                    font.letterSpacing: -0.02 * VbTokens.px(30)
+                }
+            }
+
+            // Every other screen: back crumb. Chevron + where you are; activates Back.
+            HeaderButton {
+                id: backButton
                 // Only make the button visible if the user has navigated somewhere.
                 visible: stackView.depth > 1
-
-                iconSource: "qrc:/res/arrow_left.svg"
+                iconPath: "M15 5l-7 7 7 7"
+                label: toolBar.crumbText
+                maxLabelWidth: toolBar.width * 0.45
+                // Sits on the safe margin like a title; the pill only shows on hover / focus.
+                Layout.leftMargin: -Math.round(box * 0.3)
 
                 onClicked: goBack()
 
@@ -401,100 +522,23 @@ ApplicationWindow {
                 }
             }
 
-            // App grid (1b) header: host name + online-dot + "Vibepollo · LAN" (host-type · transport),
-            // left-aligned — the design's "‹ Gaming-PC / ● Vibepollo · 4 ms". Reads the current AppView's
-            // hostOnline/hostType/hostTransport properties (passed in by PcView when the view is pushed).
-            ColumnLayout {
-                visible: toolBar.onAppView
-                Layout.fillWidth: true
-                Layout.alignment: Qt.AlignVCenter
-                spacing: 2
-                Text {
-                    text: (toolBar.onAppView && stackView.currentItem) ? stackView.currentItem.objectName : ""
-                    font.family: VbTokens.fontDisplay
-                    font.weight: Font.Bold
-                    font.pixelSize: 20
-                    color: VbTokens.text
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
-                }
-                RowLayout {
-                    spacing: 8
-                    Rectangle {
-                        Layout.alignment: Qt.AlignVCenter
-                        width: 9; height: 9; radius: 4.5
-                        color: (toolBar.onAppView && stackView.currentItem && stackView.currentItem.hostOnline)
-                               ? VbTokens.statusOnline : VbTokens.statusOffline
-                    }
-                    Text {
-                        Layout.alignment: Qt.AlignVCenter
-                        text: {
-                            var it = toolBar.onAppView ? stackView.currentItem : null
-                            if (!it) return ""
-                            var badge = it.hostType === "VIBEPOLLO" ? qsTr("Vibepollo")
-                                      : it.hostType === "APOLLO" ? qsTr("Apollo")
-                                      : it.hostType === "SUNSHINE" ? qsTr("Sunshine") : ""
-                            var t = it.hostTransport || ""
-                            return badge + (badge && t ? " · " : "") + t
-                        }
-                        font.family: VbTokens.fontBody
-                        font.pixelSize: 14
-                        color: VbTokens.textDim
-                    }
-                }
-            }
+            Item { Layout.fillWidth: true }
 
-            // This label will appear when the window gets too small and
-            // we need to ensure the toolbar controls don't collide
-            Label {
-                id: titleRowLabel
-                font.pointSize: titleLabel.font.pointSize
-                font.family: VbTokens.fontDisplay
-                font.weight: Font.Bold
-                color: VbTokens.text
-                elide: Label.ElideRight
-                horizontalAlignment: Qt.AlignHCenter
-                verticalAlignment: Qt.AlignVCenter
-                Layout.fillWidth: true
-
-                // We need this label to always be visible so it can occupy the remaining space in the
-                // RowLayout. To "hide" it, we set the text to empty. On Computers the wordmark stands in
-                // (never a title); otherwise it mirrors titleLabel's text only when titleLabel is hidden
-                // by a narrow window.
-                text: (toolBar.onPcView || toolBar.onAppView) ? ""
-                    : (titleLabel.visible ? ""
-                       : toolBar.onSettings ? qsTr("Settings")
-                       : toolBar.onHelp ? qsTr("Help")
-                       : (stackView.currentItem ? stackView.currentItem.objectName : ""))
-            }
-
-            // Redesign: the Settings version indicator as a token-styled chip
-            // (matches the prototype's "Version 0.6.7" chip in the Settings header).
-            Rectangle {
+            // Settings: the version, quietly.
+            Text {
                 id: versionLabel
-                visible: qmltypeof(stackView.currentItem, "SettingsView")
-                implicitWidth: versionChipText.implicitWidth + 28
-                implicitHeight: versionChipText.implicitHeight + 12
-                // Accent-tinted pill (12% accent bg, radius 8, no border).
-                radius: 8
-                color: Qt.rgba(VbTokens.accent.r, VbTokens.accent.g, VbTokens.accent.b, 0.12)
+                visible: toolBar.onSettings
                 Layout.alignment: Qt.AlignVCenter
-                Text {
-                    id: versionChipText
-                    anchors.centerIn: parent
-                    text: qsTr("Version %1").arg(SystemProperties.versionString)
-                    font.family: VbTokens.fontBody
-                    font.pixelSize: VbTokens.sizeLabel
-                    font.bold: true
-                    color: VbTokens.accent
-                }
+                Layout.rightMargin: VbTokens.px(8)
+                text: qsTr("Version %1").arg(SystemProperties.versionString)
+                color: VbTokens.ink2
+                font.family: VbTokens.fontText
+                font.pixelSize: VbTokens.typeMeta
             }
 
-            NavigableToolButton {
+            HeaderButton {
                 id: discordButton
                 visible: false // Temporarily disabled for Vibemis
-
-                iconSource: "qrc:/res/discord.svg"
 
                 ToolTip.delay: 1000
                 ToolTip.timeout: 3000
@@ -509,37 +553,11 @@ ApplicationWindow {
                 }
             }
 
-            NavigableToolButton {
-                id: addPcButton
-                visible: qmltypeof(stackView.currentItem, "PcView")
-
-                iconSource:  "qrc:/res/ic_add_to_queue_white_48px.svg"
-
-                ToolTip.delay: 1000
-                ToolTip.timeout: 3000
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("Add PC manually") + (newPcShortcut.nativeText ? (" ("+newPcShortcut.nativeText+")") : "")
-
-                Shortcut {
-                    id: newPcShortcut
-                    sequence: StandardKey.New
-                    onActivated: addPcButton.clicked()
-                }
-
-                onClicked: {
-                    addPcDialog.open()
-                }
-
-                Keys.onDownPressed: {
-                    stackView.currentItem.forceActiveFocus(Qt.TabFocus)
-                }
-            }
-
-            // Redesign: Refresh (re-poll hosts on Computers / reload the app list on App grid).
-            NavigableToolButton {
+            // Refresh (re-poll hosts on Hosts / reload the app list on Apps).
+            HeaderButton {
                 id: refreshButton
                 visible: toolBar.onPcView || toolBar.onAppView
-                iconSource: "qrc:/res/refresh.svg"
+                iconPath: "M21 12a9 9 0 1 1 -9 -9c2.52 0 4.93 1 6.74 2.74L21 8 M21 3v5h-5"
                 ToolTip.delay: 1000
                 ToolTip.timeout: 3000
                 ToolTip.visible: hovered
@@ -553,10 +571,9 @@ ApplicationWindow {
                 }
             }
 
-            NavigableToolButton {
+            HeaderButton {
                 id: updateButton
-
-                iconSource: "qrc:/res/update.svg"
+                iconPath: "M12 4v11 M7 10l5 5l5 -5 M5 20h14"
 
                 ToolTip.delay: 1000
                 ToolTip.timeout: 3000
@@ -598,11 +615,10 @@ ApplicationWindow {
                 }
             }
 
-            NavigableToolButton {
+            HeaderButton {
                 id: helpButton
                 visible: SystemProperties.hasBrowser
-
-                iconSource: "qrc:/res/question_mark.svg"
+                iconPath: "M12 21.5a9.5 9.5 0 1 0 0 -19a9.5 9.5 0 1 0 0 19z M9.3 9.3a2.8 2.8 0 1 1 4 2.5c-.8 .4 -1.3 1 -1.3 1.9v.4 M12 17v.4"
 
                 ToolTip.delay: 1000
                 ToolTip.timeout: 3000
@@ -615,8 +631,7 @@ ApplicationWindow {
                     onActivated: helpButton.clicked()
                 }
 
-                // Redesign: push the in-app Help screen (falls back to the repo URL is no
-                // longer needed — the screen has the shortcuts + remote-play info inline).
+                // Push the in-app Help screen (falls back to the repo URL if it can't load).
                 onClicked: {
                     var comp = Qt.createComponent("qrc:/gui/VbHelpView.qml")
                     if (comp.status === Component.Ready) {
@@ -631,7 +646,7 @@ ApplicationWindow {
                 }
             }
 
-            NavigableToolButton {
+            HeaderButton {
                 // TODO: Implement gamepad mapping then unhide this button
                 visible: false
 
@@ -640,8 +655,6 @@ ApplicationWindow {
                 ToolTip.visible: hovered
                 ToolTip.text: qsTr("Gamepad Mapper")
 
-                iconSource: "qrc:/res/ic_videogame_asset_white_48px.svg"
-
                 onClicked: navigateTo("qrc:/gui/GamepadMapper.qml", "GamepadMapper")
 
                 Keys.onDownPressed: {
@@ -649,10 +662,9 @@ ApplicationWindow {
                 }
             }
 
-            NavigableToolButton {
+            HeaderButton {
                 id: settingsButton
-
-                iconSource:  "qrc:/res/settings.svg"
+                iconPath: "M18.5 12a6.5 6.5 0 1 1 -13 0a6.5 6.5 0 1 1 13 0z M14.5 12a2.5 2.5 0 1 1 -5 0a2.5 2.5 0 1 1 5 0z M12 5.5v-3 M12 18.5v3 M5.5 12h-3 M18.5 12h3 M16.6 7.4l2.1 -2.1 M7.4 7.4l-2.1 -2.1 M16.6 16.6l2.1 2.1 M7.4 16.6l-2.1 2.1"
 
                 onClicked: navigateTo("qrc:/gui/SettingsView.qml", "SettingsView")
 
@@ -670,6 +682,25 @@ ApplicationWindow {
                 ToolTip.timeout: 3000
                 ToolTip.visible: hovered
                 ToolTip.text: qsTr("Settings") + (settingsShortcut.nativeText ? (" ("+settingsShortcut.nativeText+")") : "")
+            }
+
+            // Clock, far right.
+            Text {
+                id: clockLabel
+                Layout.alignment: Qt.AlignVCenter
+                Layout.leftMargin: VbTokens.px(16)
+                color: VbTokens.ink2
+                font.family: VbTokens.fontMono
+                font.pixelSize: VbTokens.typeRow
+                text: ""
+
+                Timer {
+                    interval: 1000
+                    repeat: true
+                    triggeredOnStart: true
+                    running: window.visible && toolBar.visible
+                    onTriggered: clockLabel.text = Qt.formatTime(new Date(), "HH:mm")
+                }
             }
         }
     }
@@ -760,14 +791,12 @@ ApplicationWindow {
         // DialogButtonBox. A = Return (accepted by the field / Connect button), B = Esc (closePolicy).
         standardButtons: Dialog.NoButton
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        implicitWidth: 720
-        padding: 48
+        implicitWidth: Math.min(window.width - 2 * VbTokens.safeX, VbTokens.px(880))
+        padding: VbTokens.px(56)
 
         background: Rectangle {
-            color: VbTokens.bgElev
-            radius: VbTokens.radiusDialog
-            border.width: 1
-            border.color: VbTokens.stroke
+            color: VbTokens.surface
+            radius: VbTokens.radiusTile
         }
 
         onOpened: {
@@ -786,50 +815,52 @@ ApplicationWindow {
         }
 
         ColumnLayout {
-            spacing: 28    // design modal gap
-            width: parent ? parent.width : 620
+            spacing: VbTokens.px(32)
+            width: parent ? parent.width : VbTokens.px(760)
 
             Label {
-                text: qsTr("Add a computer")
-                font.family: VbTokens.fontDisplay
+                text: qsTr("Add host")
+                font.family: VbTokens.fontTitle
                 font.weight: Font.Bold
-                font.pixelSize: 30    // design title
-                color: VbTokens.text
-            }
-            Label {
-                text: qsTr("Enter the IP address or hostname of your host PC.")
-                font.family: VbTokens.fontBody
-                font.pixelSize: VbTokens.sizeBody
-                color: VbTokens.textDim
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
+                font.capitalization: Font.AllUppercase
+                font.pixelSize: VbTokens.typePoster + VbTokens.px(8)
+                font.letterSpacing: VbTokens.tight(VbTokens.typePoster + VbTokens.px(8))
+                color: VbTokens.ink
             }
 
-            // 72px token-styled field with a focus ring.
+            // Address field: a quiet surface2 box; focused, it gets the focus ring outside a gap.
             Item {
                 Layout.fillWidth: true
-                implicitHeight: 72
+                implicitHeight: VbTokens.px(84)
+                Rectangle {
+                    readonly property int out: VbTokens.focusRingGap + VbTokens.focusRingWidth
+                    anchors.fill: parent
+                    anchors.margins: -out
+                    radius: VbTokens.radiusRow + out
+                    color: "transparent"
+                    border.width: VbTokens.focusRingWidth
+                    border.color: VbTokens.focusBg
+                    antialiasing: true
+                    visible: editText.activeFocus
+                }
                 Rectangle {
                     anchors.fill: parent
-                    radius: VbTokens.radiusControl
-                    color: editText.activeFocus ? VbTokens.focusedFill : VbTokens.bgWindow
-                    border.width: editText.activeFocus ? VbTokens.focusBorder : 1
-                    border.color: editText.activeFocus ? VbTokens.accent : VbTokens.stroke
+                    radius: VbTokens.radiusRow
+                    color: VbTokens.surface2
                 }
                 TextField {
                     id: editText
                     anchors.fill: parent
-                    anchors.leftMargin: 20
-                    anchors.rightMargin: 20
+                    anchors.leftMargin: VbTokens.px(28)
+                    anchors.rightMargin: VbTokens.px(28)
                     verticalAlignment: TextInput.AlignVCenter
                     focus: true
-                    // Material's placeholderText renders as a FLOATING
-                    // label that rises to the control's top edge on focus and clipped into the
-                    // custom 72px frame's border. Use a plain in-field hint instead (the design
-                    // shows a static grey hint, not a floating label).
-                    color: VbTokens.text
-                    font.family: VbTokens.fontBody
-                    font.pixelSize: 20
+                    // Material's placeholderText renders as a FLOATING label that rises to the
+                    // control's top edge on focus and clips into the custom frame. Use a plain
+                    // in-field hint instead.
+                    color: VbTokens.ink
+                    font.family: VbTokens.fontMono
+                    font.pixelSize: VbTokens.typeRow
                     background: Item {}   // the surrounding Rectangle is the visual frame
                     Keys.onReturnPressed: addPcDialog.accept()
                     Keys.onEnterPressed: addPcDialog.accept()
@@ -839,76 +870,87 @@ ApplicationWindow {
                         anchors.left: parent.left
                         visible: editText.text.length === 0
                         text: "192.168.1.42"
-                        color: VbTokens.textDim
-                        font.family: VbTokens.fontBody
-                        font.pixelSize: 20
+                        color: VbTokens.ink3
+                        font.family: VbTokens.fontMono
+                        font.pixelSize: VbTokens.typeRow
                     }
                 }
             }
 
-            // Tailscale hint — Tailscale in accent, the 100.x address in the muted tone.
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                font.family: VbTokens.fontBody
-                font.pixelSize: VbTokens.sizeLabel
-                color: VbTokens.textDim
-                textFormat: Text.StyledText
-                text: qsTr("On the same network, use the host's local IP. To stream across networks, put both devices on <font color='%1'>Tailscale</font> and enter the host's <font color='%2'>100.x.x.x</font> address or MagicDNS name.")
-                      .arg(VbTokens.accent).arg(VbTokens.textMute)
+                font.family: VbTokens.fontText
+                font.pixelSize: VbTokens.typeHelp
+                lineHeight: 1.3
+                color: VbTokens.ink2
+                text: qsTr("IP address or host name. Across networks, use the host's Tailscale address (100.x.x.x) or MagicDNS name.")
             }
 
-            // ---- Custom footer: Ⓑ Cancel + Ⓐ Connect pill buttons (per the design) ----
+            // ---- Footer: B Cancel · A Add, glyph then verb, right-aligned ----
             RowLayout {
                 Layout.fillWidth: true
-                Layout.topMargin: 4
-                spacing: 14
+                spacing: VbTokens.px(16)
                 Item { Layout.fillWidth: true }   // right-align the buttons
 
                 Button {
                     id: cancelBtn
-                    implicitHeight: 56
-                    leftPadding: 28; rightPadding: 28
+                    implicitHeight: VbTokens.px(72)
+                    leftPadding: VbTokens.px(20); rightPadding: VbTokens.px(28)
                     focusPolicy: Qt.TabFocus
                     background: Rectangle {
-                        radius: VbTokens.radiusControl
-                        color: cancelBtn.activeFocus ? VbTokens.focusedFill : VbTokens.bgElev2
-                        border.width: 1
-                        border.color: cancelBtn.activeFocus ? VbTokens.accent : VbTokens.stroke
+                        radius: height / 2
+                        color: cancelBtn.activeFocus ? VbTokens.focusBg
+                             : (cancelBtn.hovered ? VbTokens.surface2 : "transparent")
                     }
                     contentItem: Row {
-                        spacing: 10
-                        Rectangle {
+                        spacing: VbTokens.px(14)
+                        VbGlyph {
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 26; height: 26; radius: 13
-                            color: "transparent"; border.width: 2; border.color: VbTokens.textDim
-                            Text { anchors.centerIn: parent; text: "B"; font.family: VbTokens.fontBody; font.pixelSize: 12; font.weight: Font.ExtraBold; color: VbTokens.textMute }
+                            btn: "east"
+                            size: VbTokens.px(44)
+                            inverted: cancelBtn.activeFocus
                         }
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Cancel"); font.family: VbTokens.fontBody; font.pixelSize: 17; font.weight: Font.DemiBold; color: VbTokens.textMute }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("Cancel")
+                            font.family: VbTokens.fontTitle
+                            font.weight: Font.DemiBold
+                            font.capitalization: Font.AllUppercase
+                            font.pixelSize: VbTokens.typeHint
+                            color: cancelBtn.activeFocus ? VbTokens.focusInk : VbTokens.ink2
+                        }
                     }
                     onClicked: addPcDialog.reject()
                 }
 
                 Button {
                     id: connectBtn
-                    implicitHeight: 56
-                    leftPadding: 32; rightPadding: 32
+                    implicitHeight: VbTokens.px(72)
+                    leftPadding: VbTokens.px(20); rightPadding: VbTokens.px(28)
                     focusPolicy: Qt.TabFocus
                     background: Rectangle {
-                        radius: VbTokens.radiusControl
-                        color: VbTokens.accent
-                        border.width: connectBtn.activeFocus ? 2 : 0
-                        border.color: VbTokens.accentHi
+                        radius: height / 2
+                        color: connectBtn.activeFocus ? VbTokens.focusBg
+                             : (connectBtn.hovered ? VbTokens.surface2 : "transparent")
                     }
                     contentItem: Row {
-                        spacing: 10
-                        Rectangle {
+                        spacing: VbTokens.px(14)
+                        VbGlyph {
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 26; height: 26; radius: 13
-                            color: "transparent"; border.width: 2; border.color: VbTokens.textOnAccent
-                            Text { anchors.centerIn: parent; text: "A"; font.family: VbTokens.fontBody; font.pixelSize: 12; font.weight: Font.ExtraBold; color: VbTokens.textOnAccent }
+                            btn: "south"
+                            size: VbTokens.px(44)
+                            inverted: connectBtn.activeFocus
                         }
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Connect"); font.family: VbTokens.fontBody; font.pixelSize: 17; font.weight: Font.ExtraBold; color: VbTokens.textOnAccent }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("Add")
+                            font.family: VbTokens.fontTitle
+                            font.weight: Font.DemiBold
+                            font.capitalization: Font.AllUppercase
+                            font.pixelSize: VbTokens.typeHint
+                            color: connectBtn.activeFocus ? VbTokens.focusInk : VbTokens.ink
+                        }
                     }
                     onClicked: addPcDialog.accept()
                 }

@@ -269,6 +269,13 @@ public:
     // Vibemis redesign UI prefs: gamepad hint-bar visibility + accent color (index into the 4 token accents).
     Q_PROPERTY(bool uiShowHints MEMBER uiShowHints NOTIFY uiShowHintsChanged)
     Q_PROPERTY(int uiAccentIndex MEMBER uiAccentIndex NOTIFY uiAccentIndexChanged)
+    // TV redesign: 0 = dark, 1 = light.
+    Q_PROPERTY(int uiTheme MEMBER uiTheme NOTIFY uiThemeChanged)
+    // TV redesign: interface size step, index into VbTokens.scaleSteps (90/100/115/130/150 %).
+    Q_PROPERTY(int uiScaleIndex MEMBER uiScaleIndex NOTIFY uiScaleIndexChanged)
+    // TV redesign: button glyph set. 0 = automatic (last input device), 1 = Xbox, 2 = PlayStation,
+    // 3 = Nintendo, 4 = neutral, 5 = keyboard.
+    Q_PROPERTY(int uiGlyphFamily MEMBER uiGlyphFamily NOTIFY uiGlyphFamilyChanged)
     // Vibemis: short UI sounds on controller-nav focus moves and activations
     // (launcher + in-stream Quick Menu). Played by UiSoundManager.
     Q_PROPERTY(bool uiSounds MEMBER uiSounds NOTIFY uiSoundsChanged)
@@ -388,6 +395,9 @@ public:
     bool enableHdr;
     bool uiShowHints;
     int uiAccentIndex;
+    int uiTheme;
+    int uiScaleIndex;
+    int uiGlyphFamily;
     bool uiSounds;
     // Vibemis: see Q_PROPERTY comment above; gates HDR request on display capability.
     bool displayHdrCapability;
@@ -439,6 +449,9 @@ signals:
     void enableHdrChanged();
     void uiShowHintsChanged();
     void uiAccentIndexChanged();
+    void uiThemeChanged();
+    void uiScaleIndexChanged();
+    void uiGlyphFamilyChanged();
     void uiSoundsChanged();
     void displayHdrCapabilityChanged();
     void hdrTonemappingChanged();

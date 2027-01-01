@@ -1,7 +1,7 @@
-import QtQuick 2.9
-import QtQuick.Controls 2.2
-import QtQuick.Layouts 1.2
-import QtQuick.Window 2.2
+import QtQuick 2.15
+import QtQuick.Controls 2.15
+import QtQuick.Layouts 1.15
+import QtQuick.Window 2.15
 
 import StreamingPreferences 1.0
 import ComputerManager 1.0
@@ -22,11 +22,10 @@ Item {
     // so the launcher-wide focus tick (main.qml) never fires for them — tick here.
     onCategoryChanged: UiSoundManager.focusMoved()
 
-    // Redesign (sidebar categories). The root was a Flickable; it is now an Item hosting a
-    // fixed header + a 340px category sidebar + a right-hand Flickable panel (settingsFlick)
-    // that shows one category's GroupBoxes at a time, gated by `category`. Every GroupBox and
-    // its StreamingPreferences/ComputerManager/SystemProperties bindings are unchanged — only
-    // the outer container, header, sidebar and per-category visibility were added.
+    // TV layout: a category rail on the left (screen title + one row per category) and a
+    // scrollable panel (settingsFlick) that shows one category's groups at a time, gated by
+    // `category`. Every group keeps its StreamingPreferences / ComputerManager /
+    // SystemProperties bindings; only the container and the shared row styling changed.
     property int category: 7
 
     signal languageChanged()
@@ -60,44 +59,59 @@ Item {
         return null
     }
 
-    // ---- Shared restyle components, factored from the redesigned Video subpage so
-    // the other categories reuse the exact same visual pattern (no new design language). ----
+    // ---- Shared pieces of the TV settings look. Every category is built from these, so the
+    // whole page follows the theme (VbTokens.light) and the interface size (VbTokens.px). ----
 
-    // Card-style settings group — same recipe as the Video page's Vibepollo Presets card
-    // (bgElev fill, radiusCard, 1px stroke border, 24px padding, label rendered inside).
+    // Rows sit flush with the content text; their fill bleeds this far into the gutter on
+    // both sides, so focusing a row never shifts its text. (The inline components below use
+    // the same VbTokens.px(32) directly: they cannot see this page's ids.)
+    readonly property int rowInset: VbTokens.px(32)
+
+    // A settings group: no box, no border. The group title is a VbSectionHeader inside it and
+    // groups are separated by whitespace (the panel column's spacing).
     component VbSettingsCard: GroupBox {
-        padding: VbTokens.space5
+        padding: 0
+        topPadding: 0
+        bottomPadding: 0
         label: Item {}
-        background: Rectangle {
-            color: VbTokens.bgElev
-            radius: VbTokens.radiusCard
-            border.width: 1
-            border.color: VbTokens.stroke
-        }
+        background: Item {}
+        font.family: VbTokens.fontText
+        font.pixelSize: VbTokens.typeMeta
     }
 
-    // Sora section header shown at the top of each settings card (fontDisplay, like the
-    // category title above the panel, at card scale).
+    // Group title: small condensed caps in the secondary ink.
     component VbSectionHeader: Text {
         width: parent.width
-        font.family: VbTokens.fontDisplay
+        font.family: VbTokens.fontTitle
         font.weight: Font.Bold
-        font.pixelSize: 20
-        color: VbTokens.text
-        bottomPadding: VbTokens.space2
+        font.capitalization: Font.AllUppercase
+        font.letterSpacing: VbTokens.tight(VbTokens.typeHint)
+        font.pixelSize: VbTokens.typeHint
+        color: VbTokens.ink2
+        topPadding: VbTokens.px(8)
+        bottomPadding: VbTokens.px(12)
         wrapMode: Text.Wrap
     }
 
-    // Toggle-row CheckBox — identical visual language to the Video page's V-Sync /
-    // frame-pacing / adaptive-bitrate rows (18px DemiBold title + accent pill switch over
-    // a strokeSoft hairline). Purely visual: each usage keeps its own checked /
-    // onCheckedChanged / visible / enabled bindings and ToolTip, unchanged.
+    // On/off row: label (and optional one-line description) left, switch right. The focused
+    // row takes the inverse fill. Each usage keeps its own checked / onCheckedChanged /
+    // visible / enabled bindings and ToolTip.
     component VbToggleRow: CheckBox {
         id: toggleRoot
+        property string description: ""
+        readonly property bool lit: activeFocus
+
         width: parent.width
-        height: Math.max(70, toggleTitle.implicitHeight + 28)
+        implicitHeight: Math.max(VbTokens.rowH, toggleText.implicitHeight + VbTokens.px(28))
+        height: implicitHeight
+        padding: 0
+        topInset: 0
+        bottomInset: 0
+        leftInset: -VbTokens.px(32)
+        rightInset: -VbTokens.px(32)
         hoverEnabled: true
-        opacity: enabled ? 1.0 : 0.5
+        focusPolicy: Qt.StrongFocus
+        opacity: enabled ? 1.0 : VbTokens.disabledOpacity
 
         // Activation blip on user toggles only — toggled() never fires
         // for programmatic checked changes (the pref-binding churn at load).
@@ -110,66 +124,158 @@ Item {
         }
 
         indicator: Item {}
-        background: Item {
-            // No visible pane focus: the toggle rows had no focus
-            // affordance at all, so gamepad focus in the content pane was invisible. Paint
-            // the standard focused fill + accent border when the row holds active focus.
-            Rectangle {
-                anchors.fill: parent
-                anchors.topMargin: VbTokens.space1
-                anchors.bottomMargin: VbTokens.space1
-                radius: 10
-                visible: toggleRoot.activeFocus
-                color: VbTokens.focusedFill
-                border.width: VbTokens.focusBorder
-                border.color: VbTokens.accent
-            }
-            Rectangle {
-                anchors.bottom: parent.bottom
-                width: parent.width
-                height: 1
-                color: VbTokens.strokeSoft
-            }
+        background: Rectangle {
+            radius: VbTokens.radiusRow
+            color: toggleRoot.lit ? VbTokens.focusBg
+                 : toggleRoot.hovered ? VbTokens.surface : "transparent"
+            Behavior on color { ColorAnimation { duration: VbTokens.motionFocus; easing.type: VbTokens.easeOut } }
         }
         contentItem: Item {
-            anchors.fill: parent
-            Text {
-                id: toggleTitle
+            implicitHeight: toggleText.implicitHeight
+            Column {
+                id: toggleText
                 anchors.left: parent.left
-                // Constant inset so the focused ring's left border never overlaps
-                // the first letters (padding is permanent — text must not shift on focus).
-                anchors.leftMargin: 14
-                anchors.right: togglePill.left
-                anchors.rightMargin: VbTokens.space4
+                anchors.right: toggleSwitch.left
+                anchors.rightMargin: VbTokens.px(32)
                 anchors.verticalCenter: parent.verticalCenter
-                text: toggleRoot.text
-                font.family: VbTokens.fontBody
-                font.weight: Font.DemiBold
-                font.pixelSize: 18
-                color: VbTokens.text
-                wrapMode: Text.Wrap
+                spacing: VbTokens.px(4)
+                Text {
+                    width: parent.width
+                    text: toggleRoot.text
+                    font.family: VbTokens.fontText
+                    font.weight: Font.Medium
+                    font.pixelSize: VbTokens.typeRow
+                    color: toggleRoot.lit ? VbTokens.focusInk : VbTokens.ink
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    width: parent.width
+                    visible: toggleRoot.description !== ""
+                    text: toggleRoot.description
+                    font.family: VbTokens.fontText
+                    font.pixelSize: VbTokens.typeHelp
+                    color: toggleRoot.lit ? VbTokens.focusInk : VbTokens.ink2
+                    opacity: toggleRoot.lit ? 0.8 : 1
+                    wrapMode: Text.Wrap
+                }
             }
             Rectangle {
-                id: togglePill
+                id: toggleSwitch
                 anchors.right: parent.right
-                // Mirror inset on the right so the ring clears the pill too.
-                anchors.rightMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
-                width: 60; height: 34; radius: 999
-                color: toggleRoot.checked ? VbTokens.accent : VbTokens.controlTrackOff
+                width: VbTokens.px(64)
+                height: VbTokens.px(36)
+                radius: height / 2
+                color: toggleRoot.checked ? VbTokens.live
+                     : toggleRoot.lit ? Qt.rgba(0.5, 0.5, 0.5, 0.35) : VbTokens.surface2
+                Behavior on color { ColorAnimation { duration: VbTokens.motionFocus } }
                 Rectangle {
-                    width: 26; height: 26; radius: 13
+                    width: VbTokens.px(28)
+                    height: width
+                    radius: width / 2
                     anchors.verticalCenter: parent.verticalCenter
-                    x: toggleRoot.checked ? parent.width - width - 4 : 4
-                    color: toggleRoot.checked ? VbTokens.textOnAccent : VbTokens.textDim
-                    Behavior on x { NumberAnimation { duration: 120 } }
+                    x: toggleRoot.checked ? parent.width - width - VbTokens.px(4) : VbTokens.px(4)
+                    color: "#FFFFFF"
+                    border.width: VbTokens.light ? 1 : 0
+                    border.color: Qt.rgba(0, 0, 0, 0.14)
+                    Behavior on x { NumberAnimation { duration: VbTokens.motionFocus; easing.type: VbTokens.easeOut } }
+                }
+            }
+        }
+    }
+
+    // TV choice row: label left, value right. Left / Right step through `options` (clamped),
+    // Return / Enter / A / a click cycle. The focused row takes the inverse fill and shows a
+    // small d-pad glyph next to the value. The owner writes the preference in onPicked.
+    component VbChoiceRow: AbstractButton {
+        id: choiceRoot
+        property var options: []
+        property int current: 0
+        property string help: ""
+        // Read by the hint bar: show "Change" while one of these holds focus.
+        readonly property bool vbChangeable: true
+        readonly property bool lit: activeFocus
+        signal picked(int index)
+
+        function step(delta, wrap) {
+            var n = options.length
+            if (n === 0) {
+                return
+            }
+            var next = current + delta
+            next = wrap ? (next + n) % n : Math.max(0, Math.min(n - 1, next))
+            if (next !== current) {
+                picked(next)
+                UiSoundManager.activated()
+            }
+        }
+
+        width: parent.width
+        implicitHeight: Math.max(VbTokens.rowH, choiceLabel.implicitHeight + VbTokens.px(28))
+        height: implicitHeight
+        padding: 0
+        leftInset: -VbTokens.px(32)
+        rightInset: -VbTokens.px(32)
+        hoverEnabled: true
+        focusPolicy: Qt.StrongFocus
+
+        // Space (gamepad A in settings nav mode) and mouse clicks land here.
+        onClicked: step(1, true)
+        Keys.onReturnPressed: function(event) { step(1, true); event.accepted = true }
+        Keys.onEnterPressed: function(event) { step(1, true); event.accepted = true }
+        // Accepted even at the ends so Left never bounces focus back to the category rail
+        // in the middle of adjusting a value.
+        Keys.onLeftPressed: function(event) { step(-1, false); event.accepted = true }
+        Keys.onRightPressed: function(event) { step(1, false); event.accepted = true }
+
+        background: Rectangle {
+            radius: VbTokens.radiusRow
+            color: choiceRoot.lit ? VbTokens.focusBg
+                 : choiceRoot.hovered ? VbTokens.surface : "transparent"
+            Behavior on color { ColorAnimation { duration: VbTokens.motionFocus; easing.type: VbTokens.easeOut } }
+        }
+        contentItem: Item {
+            implicitHeight: Math.max(choiceLabel.implicitHeight, choiceValue.implicitHeight)
+            Text {
+                id: choiceLabel
+                anchors.left: parent.left
+                anchors.right: choiceValueRow.left
+                anchors.rightMargin: VbTokens.px(32)
+                anchors.verticalCenter: parent.verticalCenter
+                text: choiceRoot.text
+                font.family: VbTokens.fontText
+                font.weight: Font.Medium
+                font.pixelSize: VbTokens.typeRow
+                color: choiceRoot.lit ? VbTokens.focusInk : VbTokens.ink
+                elide: Text.ElideRight
+            }
+            Row {
+                id: choiceValueRow
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: VbTokens.px(18)
+                Text {
+                    id: choiceValue
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: choiceRoot.options[choiceRoot.current] !== undefined
+                          ? choiceRoot.options[choiceRoot.current] : ""
+                    font.family: VbTokens.fontText
+                    font.pixelSize: VbTokens.typeMeta
+                    color: choiceRoot.lit ? VbTokens.focusInk : VbTokens.ink2
+                }
+                VbGlyph {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: choiceRoot.lit
+                    btn: "dpad-h"
+                    size: VbTokens.px(40)
+                    inverted: true
                 }
             }
         }
     }
 
     // Full-bleed window background.
-    Rectangle { anchors.fill: parent; color: VbTokens.bgWindow }
+    Rectangle { anchors.fill: parent; color: VbTokens.ground }
 
     // StackView attached handlers must stay on the pushed page (the Item root).
     StackView.onActivated: {
@@ -247,178 +353,124 @@ Item {
         }
     }
 
-    // ---- Header (Back + "Settings" + version chip) MOVED to the always-present global toolbar
-    // (main.qml), which is the header bar kept present so it renders under gamescope. Hidden here so
-    // there is no double header; the sidebar/panel (anchored to header.bottom) shift up to the top. ----
-    Item {
-        id: header
-        visible: false
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 0
-        z: 2
+    // ---- Category rail: the screen title, then one row per category. The selected category
+    // has a surface fill; the row holding keyboard / gamepad focus takes the inverse fill
+    // (selection follows focus, so that is always the selected row). The list scrolls when
+    // it does not fit (large interface sizes on short screens). ----
+    readonly property int railTop: VbTokens.px(16)
+    readonly property int railTitleGap: VbTokens.px(40)
+    // The settings panel starts level with the first category row.
+    readonly property int contentTop: railTop + railTitle.height + railTitleGap
 
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: VbTokens.screenPadX
-            anchors.rightMargin: VbTokens.screenPadX
-            spacing: VbTokens.space5
-
-            Button {
-                id: backBtn
-                implicitWidth: VbTokens.iconButton
-                implicitHeight: VbTokens.iconButton
-                background: Rectangle {
-                    radius: VbTokens.radiusIconButton
-                    color: backBtn.activeFocus ? VbTokens.focusedFill : VbTokens.bgElev
-                    border.width: 1
-                    border.color: backBtn.activeFocus ? VbTokens.accent : VbTokens.stroke
-                }
-                contentItem: Text {
-                    text: "‹"
-                    font.family: VbTokens.fontDisplay
-                    font.pixelSize: 30
-                    color: VbTokens.text
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                // Use goBack() rather than a bare stackView.pop() so the retranslate
-                // clearOnBack path still pops all AppView pages — identical to gamepad Ⓑ / Esc.
-                onClicked: window.goBack()
-            }
-
-            Text {
-                text: qsTr("Settings")
-                font.family: VbTokens.fontDisplay
-                font.weight: Font.Bold
-                font.pixelSize: VbTokens.sizeScreenTitle
-                color: VbTokens.text
-                Layout.fillWidth: true
-            }
-
-            // Version chip (e.g. "Version 0.24.0"). Redesign: accent-tinted pill —
-            // accent text on a 12%-accent background, 8px radius (not a full pill).
-            Rectangle {
-                implicitHeight: versionChipText.implicitHeight + 12
-                implicitWidth: versionChipText.implicitWidth + 28
-                radius: 8
-                color: Qt.rgba(VbTokens.accent.r, VbTokens.accent.g, VbTokens.accent.b, 0.12)
-                Text {
-                    id: versionChipText
-                    anchors.centerIn: parent
-                    text: qsTr("Version %1").arg(SystemProperties.versionString)
-                    font.family: VbTokens.fontBody
-                    font.weight: Font.DemiBold
-                    font.pixelSize: VbTokens.sizeLabel
-                    color: VbTokens.accent
-                }
-            }
+    function ensureRailRowVisible(row) {
+        var y = row.mapToItem(sidebarColumn, 0, 0).y
+        var to = railFlick.contentY
+        if (y < railFlick.contentY) {
+            to = y
         }
-
-        // Header hairline.
-        Rectangle {
-            anchors.bottom: parent.bottom
-            width: parent.width
-            height: 1
-            color: VbTokens.strokeSoft
+        else if (y + row.height > railFlick.contentY + railFlick.height) {
+            to = Math.min(y + row.height - railFlick.height,
+                          Math.max(0, railFlick.contentHeight - railFlick.height))
+        }
+        if (to !== railFlick.contentY) {
+            railScroll.stop()
+            railScroll.from = railFlick.contentY
+            railScroll.to = to
+            railScroll.start()
         }
     }
 
-    // ---- Sidebar: 8 focusable category rows (redesign) ----
-    Rectangle {
+    Item {
         id: sidebar
-        anchors.top: header.bottom
+        anchors.top: parent.top
         anchors.left: parent.left
+        anchors.leftMargin: VbTokens.safeX
         anchors.bottom: hintBar.top
-        width: 340
-        color: VbTokens.bgWindow
+        width: VbTokens.px(400)
         z: 2
 
-        // Vertical hairline between the sidebar and the panel.
-        Rectangle {
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            width: 1
-            color: VbTokens.strokeSoft
+        Text {
+            id: railTitle
+            y: settingsPage.railTop
+            width: parent.width
+            text: qsTr("Settings")
+            font.family: VbTokens.fontTitle
+            font.weight: Font.Bold
+            font.capitalization: Font.AllUppercase
+            font.letterSpacing: VbTokens.tight(VbTokens.typeScreen)
+            font.pixelSize: VbTokens.typeScreen
+            lineHeight: 0.92
+            color: VbTokens.ink
+            elide: Text.ElideRight
         }
+
+        Flickable {
+            id: railFlick
+            anchors.top: railTitle.bottom
+            anchors.topMargin: settingsPage.railTitleGap
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            contentWidth: width
+            contentHeight: sidebarColumn.height
+            interactive: contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+
+            NumberAnimation {
+                id: railScroll
+                target: railFlick
+                property: "contentY"
+                duration: VbTokens.motionFocus
+                easing.type: VbTokens.easeOut
+            }
 
         Column {
             id: sidebarColumn
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.topMargin: 28
-            anchors.leftMargin: 20
-            anchors.rightMargin: 20
-            spacing: VbTokens.space2
+            width: railFlick.width
+            spacing: VbTokens.px(8)
 
             Repeater {
                 id: sidebarRepeater
                 model: [
-                    { icon: "video",     label: qsTr("Video") },
-                    { icon: "audio",     label: qsTr("Audio") },
-                    { icon: "gamepad",   label: qsTr("Input & gamepad") },
-                    { icon: "streaming", label: qsTr("Streaming") },
-                    { icon: "apps",      label: qsTr("App & UI") },
-                    { icon: "advanced",  label: qsTr("Advanced") },
-                    { icon: "gamepad", label: SystemProperties.displayServer === "macOS" ? qsTr("Mac") : SystemProperties.displayServer === "Windows" ? qsTr("Handheld") : qsTr("Steam Deck") },
-                    { icon: "video", label: qsTr("Couch Mode") }
+                    { label: qsTr("Video") },
+                    { label: qsTr("Audio") },
+                    { label: qsTr("Input & gamepad") },
+                    { label: qsTr("Streaming") },
+                    { label: qsTr("Interface") },
+                    { label: qsTr("Advanced") },
+                    { label: SystemProperties.displayServer === "macOS" ? qsTr("Mac") : SystemProperties.displayServer === "Windows" ? qsTr("Handheld") : qsTr("Steam Deck") },
+                    { label: qsTr("Couch Mode") }
                 ]
                 delegate: Button {
                     id: catButton
                     width: sidebarColumn.width
-                    height: 46
+                    height: VbTokens.px(72)
                     padding: 0
-                    leftPadding: VbTokens.space4
-                    rightPadding: VbTokens.space4
+                    leftPadding: VbTokens.px(24)
+                    rightPadding: VbTokens.px(24)
+                    topInset: 0
+                    bottomInset: 0
+                    leftInset: 0
+                    rightInset: 0
                     readonly property bool selected: settingsPage.category === index
 
-                    background: Item {
-                        // Selection/focus glow (accent @ 22%), just outside the row. The design spec
-                        // keeps this glow on the selected row persistently (not just while focused).
-                        Rectangle {
-                            anchors.fill: parent
-                            anchors.margins: -VbTokens.focusGlow
-                            radius: VbTokens.radiusControl + VbTokens.focusGlow
-                            visible: catButton.activeFocus || catButton.selected
-                            color: "transparent"
-                            border.width: VbTokens.focusGlow
-                            border.color: VbTokens.focusGlowColor
-                            antialiasing: true
-                        }
-                        // Row fill + border. Selected OR focused shows the accent ring.
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: VbTokens.radiusControl
-                            color: catButton.selected ? VbTokens.focusedFill
-                                 : (catButton.activeFocus ? VbTokens.bgElev2 : "transparent")
-                            border.width: (catButton.selected || catButton.activeFocus) ? VbTokens.focusBorder : 1
-                            border.color: (catButton.selected || catButton.activeFocus) ? VbTokens.accent : VbTokens.stroke
-                            antialiasing: true
-                            Behavior on color { ColorAnimation { duration: 120 } }
-                        }
+                    background: Rectangle {
+                        radius: VbTokens.px(18)
+                        color: catButton.activeFocus ? VbTokens.focusBg
+                             : (catButton.selected || catButton.hovered) ? VbTokens.surface : "transparent"
+                        Behavior on color { ColorAnimation { duration: VbTokens.motionFocus; easing.type: VbTokens.easeOut } }
                     }
 
-                    contentItem: RowLayout {
-                        spacing: VbTokens.space4
-                        VbSheetIcon {
-                            kind: modelData.icon
-                            width: 24; height: 24
-                            color: catButton.selected ? VbTokens.accent : VbTokens.textDim
-                            Layout.preferredWidth: 22
-                        }
-                        Text {
-                            text: modelData.label
-                            font.family: VbTokens.fontBody
-                            font.pixelSize: VbTokens.sizeBody
-                            font.weight: catButton.selected ? Font.DemiBold : Font.Medium
-                            color: catButton.selected ? VbTokens.text : VbTokens.textMute
-                            elide: Text.ElideRight
-                            verticalAlignment: Text.AlignVCenter
-                            Layout.fillWidth: true
-                        }
+                    contentItem: Text {
+                        text: modelData.label
+                        font.family: VbTokens.fontText
+                        font.pixelSize: VbTokens.px(28)
+                        font.weight: catButton.selected ? Font.Medium : Font.Normal
+                        color: catButton.activeFocus ? VbTokens.focusInk
+                             : catButton.selected ? VbTokens.ink : VbTokens.ink2
+                        elide: Text.ElideRight
+                        verticalAlignment: Text.AlignVCenter
                     }
 
                     // onClicked fires on mouse/touch, Return/Space, and gamepad Ⓐ (UI nav mode).
@@ -439,6 +491,7 @@ Item {
                     onActiveFocusChanged: {
                         if (activeFocus) {
                             settingsPage.category = index
+                            settingsPage.ensureRailRowVisible(catButton)
                         }
                     }
 
@@ -491,6 +544,7 @@ Item {
                 }
             }
         }
+        }
     }
 
     // ---- Panel: the two settings columns, scrollable (redesign). The flickable-specific
@@ -498,10 +552,13 @@ Item {
     // contentY / contentItem / contentHeight / height resolve to settingsFlick. ----
     Flickable {
         id: settingsFlick
-        anchors.top: header.bottom
+        anchors.top: parent.top
         anchors.left: sidebar.right
+        anchors.leftMargin: VbTokens.px(96)
         anchors.right: parent.right
+        anchors.rightMargin: VbTokens.safeX
         anchors.bottom: hintBar.top
+        clip: true
 
         boundsBehavior: Flickable.OvershootBounds
         // Hold a press briefly so a vertical drag that starts on a control (slider,
@@ -521,16 +578,59 @@ Item {
             }
         }
 
+        // Keyboard arrows Up / Down walk the panel like the gamepad d-pad does (UI nav mode
+        // sends Tab / Shift+Tab for those). Controls that use Up / Down themselves (an open
+        // combo popup) accept the key before it gets here.
+        Keys.onUpPressed: function(event) { settingsFlick.walkFocus(false); event.accepted = true }
+        Keys.onDownPressed: function(event) { settingsFlick.walkFocus(true); event.accepted = true }
+        // Return / Enter confirm on a keyboard: flip a switch, press a button.
+        // (Gamepad A arrives as Space in settings nav mode, which the controls handle
+        // themselves; controls that take Return themselves accept it before it gets here.)
+        Keys.onReturnPressed: function(event) { event.accepted = settingsFlick.activateFocused() }
+        Keys.onEnterPressed: function(event) { event.accepted = settingsFlick.activateFocused() }
+        function activateFocused() {
+            var it = Window.activeFocusItem
+            if (!it || !it.enabled) {
+                return false
+            }
+            // Combo boxes handle Return / Space themselves (opening the popup from here would
+            // be closed again by the combo's own key-release handling).
+            if (it.popup !== undefined && it.textRole !== undefined) {
+                return false
+            }
+            if (it.checkable === true && typeof it.toggle === "function") {
+                it.toggle()
+                it.toggled()
+                it.clicked()
+                return true
+            }
+            if (typeof it.clicked === "function") {
+                it.clicked()
+                return true
+            }
+            return false
+        }
+        function walkFocus(forward) {
+            var item = Window.activeFocusItem
+            if (!item) {
+                return
+            }
+            var next = item.nextItemInFocusChain(forward)
+            if (next) {
+                next.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason)
+            }
+        }
+
         contentWidth: settingsFlick.width
         // Columns now stack vertically (settingsColumn2 anchors under settingsColumn1), so the
         // visible category's height is the sum of both columns (each auto-sizes to its visible
         // children only).
-        contentHeight: settingsColumn1.height + settingsColumn2.height + 50
+        contentHeight: settingsColumn1.height + settingsColumn2.height + VbTokens.px(64)
 
         ScrollBar.vertical: ScrollBar {
             anchors {
                 left: parent.right
-                leftMargin: -10
+                leftMargin: VbTokens.px(16)
             }
         }
 
@@ -547,7 +647,8 @@ Item {
 
         NumberAnimation on contentY {
             id: autoScrollAnimation
-            duration: 100
+            duration: VbTokens.motionFocus
+            easing.type: VbTokens.easeOut
         }
 
         Window.onActiveFocusItemChanged: {
@@ -562,7 +663,7 @@ Item {
                 var pos = item.mapToItem(contentItem, 0, 0)
 
                 // Ensure some extra space is visible around the element we're scrolling to
-                var scrollMargin = height > 100 ? 50 : 0
+                var scrollMargin = height > 100 ? VbTokens.px(64) : 0
 
                 if (pos.y - scrollMargin < contentY) {
                     autoScrollAnimation.from = contentY
@@ -577,22 +678,16 @@ Item {
             }
         }
 
+    // Content text sits rowInset inside the panel so focused rows can bleed their fill to
+    // the panel edges. The rail already names the screen and the category: no title here.
     Column {
-        padding: 40
         id: settingsColumn1
-        width: settingsFlick.width - 20
-        spacing: VbTokens.space5
-
-        // ---- Category title (redesign). "Video" / "Audio" / etc, Sora 28px bold, matching
-        // the currently-selected sidebar row's label. ----
-        Text {
-            width: parent.width - (parent.leftPadding + parent.rightPadding)
-            text: sidebarRepeater.model[settingsPage.category].label
-            font.family: VbTokens.fontDisplay
-            font.weight: Font.Bold
-            font.pixelSize: VbTokens.sizeSectionTitle
-            color: VbTokens.text
-        }
+        width: settingsFlick.width
+        padding: 0
+        leftPadding: settingsPage.rowInset
+        rightPadding: settingsPage.rowInset
+        topPadding: settingsPage.contentTop
+        spacing: VbTokens.px(56)
 
         DeckSettings {
             visible: settingsPage.category === 6 || settingsPage.category === 7
@@ -616,28 +711,21 @@ Item {
                 if (v === StreamingPreferences.VCC_FORCE_AV1) return "AV1"
                 return qsTr("Auto codec")
             }
-            text: "<font color=\"" + VbTokens.accent + "\"><b>" + StreamingPreferences.width + "×" + StreamingPreferences.height + "</b></font> · " +
-                  "<font color=\"" + VbTokens.accent + "\"><b>" + StreamingPreferences.fps + " fps</b></font> · " +
-                  "<font color=\"" + VbTokens.accent + "\"><b>" + (StreamingPreferences.bitrateKbps / 1000).toFixed(0) + " Mbps</b></font>" +
-                  "<font color=\"" + VbTokens.textDim + "\"> — " + codecName(StreamingPreferences.videoCodecConfig) +
+            text: "<font color=\"" + VbTokens.ink + "\"><b>" + StreamingPreferences.width + "×" + StreamingPreferences.height + "</b></font> · " +
+                  "<font color=\"" + VbTokens.ink + "\"><b>" + StreamingPreferences.fps + " fps</b></font> · " +
+                  "<font color=\"" + VbTokens.ink + "\"><b>" + (StreamingPreferences.bitrateKbps / 1000).toFixed(0) + " Mbps</b></font>" +
+                  "<font color=\"" + VbTokens.ink2 + "\"> — " + codecName(StreamingPreferences.videoCodecConfig) +
                   (StreamingPreferences.enableHdr ? " · HDR" : "") + "</font>"
-            font.family: VbTokens.fontBody
-            font.pixelSize: VbTokens.sizeBody
+            font.family: VbTokens.fontText
+            font.pixelSize: VbTokens.typeMeta
+            color: VbTokens.ink2
             wrapMode: Text.Wrap
         }
 
-        GroupBox {
+        VbSettingsCard {
             id: vibepolloPresetsGroupBox
             visible: settingsPage.category === 0
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
-            padding: VbTokens.space5
-            label: Item {}
-            background: Rectangle {
-                color: VbTokens.bgElev
-                radius: VbTokens.radiusCard
-                border.width: 1
-                border.color: VbTokens.stroke
-            }
 
             // Re-sync the resolution and FPS combo selections to the current
             // preferences after a preset is applied (the bitrate slider is already
@@ -672,21 +760,17 @@ Item {
                 anchors.fill: parent
                 spacing: VbTokens.space2
 
-                Text {
-                    width: parent.width
+                VbSectionHeader {
                     // Generic wording — no host/device product names.
                     text: qsTr("Presets")
-                    font.family: VbTokens.fontBody
-                    font.weight: Font.DemiBold
-                    font.pixelSize: VbTokens.sizeLabel
-                    color: VbTokens.textDim
                 }
 
                 Label {
                     width: parent.width
                     text: qsTr("One-click starting points for common quality/performance trade-offs (HEVC, hardware decode). Pick one, then fine-tune anything below.")
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
+                    color: VbTokens.ink2
                     wrapMode: Text.Wrap
                 }
 
@@ -717,25 +801,22 @@ Item {
                     width: parent.width
                     text: ""
                     visible: text !== ""
-                    color: VbTokens.accent  // BL-2077: brand accent via token, single source of truth
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    color: VbTokens.ink
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
                 }
             }
         }
 
-        GroupBox {
+        VbSettingsCard {
             id: basicSettingsGroupBox
             visible: settingsPage.category === 0
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
-            padding: 0
-            label: Item {}
-            background: Item {}
 
             Column {
                 anchors.fill: parent
-                spacing: VbTokens.space5
+                spacing: VbTokens.space3
 
                 // Vibemis: recommend this device's native resolution so users pick the sharpest
                 // option without guesswork.
@@ -753,23 +834,11 @@ Item {
                     visible: nativeResW > 0 && nativeResH > 0
                     text: "💡 " + qsTr("This device's native resolution is %1×%2 — matching it gives the sharpest image (use a lower resolution only if you need more performance).")
                           .arg(nativeResW).arg(nativeResH)
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
-                    color: VbTokens.textTertiary
+                    color: VbTokens.ink2
                     bottomPadding: VbTokens.space1
-                }
-
-                // Vibemis: extra detail beyond the live summary line (which now lives at the top
-                // of the panel, redesign). Kept as contextual copy above the resolution/FPS cards.
-                Label {
-                    width: parent.width
-                    id: resFPSdesc
-                    text: qsTr("Setting values too high for your PC or network connection may cause lag, stuttering, or errors.")
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
-                    wrapMode: Text.Wrap
-                    color: VbTokens.textDim
                 }
 
                 // ---- Resolution / Frame rate cards (redesign) ----
@@ -778,19 +847,18 @@ Item {
                     width: parent.width
 
                     AutoResizingComboBox {
-                        // Redesign: card look (bgElev, radius16, accent focus ring) — visual only.
+                        // Tile look (surface, inverse fill when focused) — visual only.
                         // Model/functions/dialog below are unchanged.
                         width: (parent.width - parent.spacing) / 2
                         padding: 0
                         // The content Column is inset by 24px margins that don't count
                         // toward the control's implicit height, so the value text used to render
                         // past the card's bottom edge. Size the card to content + both margins.
-                        implicitHeight: resolutionCardContent.implicitHeight + 48
+                        implicitHeight: resolutionCardContent.implicitHeight + 2 * VbTokens.space5
                         background: Rectangle {
-                            color: VbTokens.bgElev
-                            radius: VbTokens.radiusCard
-                            border.width: resolutionComboBox.activeFocus ? VbTokens.focusBorder : 1
-                            border.color: resolutionComboBox.activeFocus ? VbTokens.accent : VbTokens.stroke
+                            color: resolutionComboBox.activeFocus ? VbTokens.focusBg : VbTokens.surface
+                            radius: VbTokens.radiusRow
+                            Behavior on color { ColorAnimation { duration: VbTokens.motionFocus; easing.type: VbTokens.easeOut } }
                         }
                         indicator: Item { width: 0; height: 0 }
                         contentItem: Column {
@@ -801,27 +869,27 @@ Item {
                             Text {
                                 width: parent.width
                                 text: qsTr("Resolution")
-                                font.family: VbTokens.fontBody
-                                font.weight: Font.DemiBold
-                                font.pixelSize: VbTokens.sizeLabel
-                                color: VbTokens.textDim
+                                font.family: VbTokens.fontText
+                                font.pixelSize: VbTokens.typeMeta
+                                color: resolutionComboBox.activeFocus ? VbTokens.focusInk : VbTokens.ink2
                                 elide: Text.ElideRight
                             }
                             Row {
                                 width: parent.width
+                                spacing: VbTokens.px(12)
                                 Text {
-                                    width: parent.width - 26
+                                    width: parent.width - parent.spacing - VbTokens.px(28)
                                     text: resolutionComboBox.displayText
-                                    font.family: VbTokens.fontBody
-                                    font.weight: Font.Bold
-                                    font.pixelSize: 20
-                                    color: VbTokens.text
+                                    font.family: VbTokens.fontText
+                                    font.weight: Font.DemiBold
+                                    font.pixelSize: VbTokens.typeRow
+                                    color: resolutionComboBox.activeFocus ? VbTokens.focusInk : VbTokens.ink
                                     elide: Text.ElideRight
                                 }
                                 Text {
                                     text: "⌄"
-                                    font.pixelSize: 20
-                                    color: VbTokens.textDim
+                                    font.pixelSize: VbTokens.typeRow
+                                    color: resolutionComboBox.activeFocus ? VbTokens.focusInk : VbTokens.ink2
                                 }
                             }
                         }
@@ -834,7 +902,7 @@ Item {
                             contentItem: Text {
                                 text: model.text
                                 font: resolutionComboBox.font
-                                color: VbTokens.text
+                                color: VbTokens.ink
                                 elide: Text.ElideRight
                                 verticalAlignment: Text.AlignVCenter
                             }
@@ -1154,12 +1222,11 @@ Item {
                         padding: 0
                         // Same content-margin sizing fix as the Resolution card — keeps
                         // the frame-rate value text inside the card bounds.
-                        implicitHeight: fpsCardContent.implicitHeight + 48
+                        implicitHeight: fpsCardContent.implicitHeight + 2 * VbTokens.space5
                         background: Rectangle {
-                            color: VbTokens.bgElev
-                            radius: VbTokens.radiusCard
-                            border.width: fpsComboBox.activeFocus ? VbTokens.focusBorder : 1
-                            border.color: fpsComboBox.activeFocus ? VbTokens.accent : VbTokens.stroke
+                            color: fpsComboBox.activeFocus ? VbTokens.focusBg : VbTokens.surface
+                            radius: VbTokens.radiusRow
+                            Behavior on color { ColorAnimation { duration: VbTokens.motionFocus; easing.type: VbTokens.easeOut } }
                         }
                         indicator: Item { width: 0; height: 0 }
                         contentItem: Column {
@@ -1170,27 +1237,27 @@ Item {
                             Text {
                                 width: parent.width
                                 text: qsTr("Frame rate")
-                                font.family: VbTokens.fontBody
-                                font.weight: Font.DemiBold
-                                font.pixelSize: VbTokens.sizeLabel
-                                color: VbTokens.textDim
+                                font.family: VbTokens.fontText
+                                font.pixelSize: VbTokens.typeMeta
+                                color: fpsComboBox.activeFocus ? VbTokens.focusInk : VbTokens.ink2
                                 elide: Text.ElideRight
                             }
                             Row {
                                 width: parent.width
+                                spacing: VbTokens.px(12)
                                 Text {
-                                    width: parent.width - 26
+                                    width: parent.width - parent.spacing - VbTokens.px(28)
                                     text: fpsComboBox.displayText
-                                    font.family: VbTokens.fontBody
-                                    font.weight: Font.Bold
-                                    font.pixelSize: 20
-                                    color: VbTokens.text
+                                    font.family: VbTokens.fontText
+                                    font.weight: Font.DemiBold
+                                    font.pixelSize: VbTokens.typeRow
+                                    color: fpsComboBox.activeFocus ? VbTokens.focusInk : VbTokens.ink
                                     elide: Text.ElideRight
                                 }
                                 Text {
                                     text: "⌄"
-                                    font.pixelSize: 20
-                                    color: VbTokens.textDim
+                                    font.pixelSize: VbTokens.typeRow
+                                    color: fpsComboBox.activeFocus ? VbTokens.focusInk : VbTokens.ink2
                                 }
                             }
                         }
@@ -1202,7 +1269,7 @@ Item {
                             contentItem: Text {
                                 text: model.text
                                 font: fpsComboBox.font
-                                color: VbTokens.text
+                                color: VbTokens.ink
                                 elide: Text.ElideRight
                                 verticalAlignment: Text.AlignVCenter
                             }
@@ -1532,24 +1599,12 @@ Item {
                     }
                 }
 
-                Label {
-                    width: parent.width
-                    id: bitrateDesc
-                    text: qsTr("Lower the bitrate on slower connections. Raise the bitrate to increase image quality.")
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
-                    wrapMode: Text.Wrap
-                    color: VbTokens.textDim
-                }
-
                 // ---- Video bitrate card (redesign) ----
                 Rectangle {
                     width: parent.width
-                    height: bitrateCardColumn.implicitHeight + 52
-                    radius: VbTokens.radiusCard
-                    color: VbTokens.bgElev
-                    border.width: 1
-                    border.color: VbTokens.stroke
+                    height: bitrateCardColumn.implicitHeight + 2 * VbTokens.space5
+                    radius: VbTokens.radiusRow
+                    color: VbTokens.surface
 
                     Column {
                         id: bitrateCardColumn
@@ -1566,20 +1621,20 @@ Item {
                                 anchors.left: parent.left
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: qsTr("Video bitrate")
-                                font.family: VbTokens.fontBody
-                                font.weight: Font.DemiBold
-                                font.pixelSize: 17
-                                color: VbTokens.text
+                                font.family: VbTokens.fontText
+                                font.weight: Font.Medium
+                                font.pixelSize: VbTokens.typeRow
+                                color: VbTokens.ink
                             }
                             Text {
                                 id: bitrateValueText
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: qsTr("%1 Mbps").arg((StreamingPreferences.bitrateKbps / 1000).toFixed(0))
-                                font.family: VbTokens.fontBody
-                                font.weight: Font.ExtraBold
-                                font.pixelSize: 17
-                                color: VbTokens.accent
+                                font.family: VbTokens.fontMono
+                                font.weight: Font.Medium
+                                font.pixelSize: VbTokens.typeRow
+                                color: VbTokens.ink
                             }
                         }
 
@@ -1589,6 +1644,9 @@ Item {
 
                             Slider {
                                 id: slider
+                                // Read by the hint bar ("Change" with the d-pad).
+                                property bool vbChangeable: true
+                                implicitHeight: VbTokens.px(48)
 
                                 value: StreamingPreferences.bitrateKbps
 
@@ -1603,23 +1661,25 @@ Item {
                                     x: slider.leftPadding
                                     y: slider.topPadding + slider.availableHeight / 2 - height / 2
                                     width: slider.availableWidth
-                                    height: 10
-                                    radius: 6
-                                    color: VbTokens.bgWindow
+                                    height: VbTokens.px(10)
+                                    radius: height / 2
+                                    color: VbTokens.surface2
                                     Rectangle {
                                         width: slider.visualPosition * parent.width
                                         height: parent.height
-                                        radius: 6
-                                        color: VbTokens.accent
+                                        radius: height / 2
+                                        color: VbTokens.ink
                                     }
                                 }
                                 handle: Rectangle {
                                     x: slider.leftPadding + slider.visualPosition * (slider.availableWidth - width)
                                     y: slider.topPadding + slider.availableHeight / 2 - height / 2
-                                    width: 26
-                                    height: 26
-                                    radius: 13
-                                    color: VbTokens.text
+                                    // Focused: a bigger handle (the slider has no row fill of its own).
+                                    width: slider.activeFocus ? VbTokens.px(40) : VbTokens.px(28)
+                                    height: width
+                                    radius: width / 2
+                                    color: VbTokens.ink
+                                    Behavior on width { NumberAnimation { duration: VbTokens.motionFocus; easing.type: VbTokens.easeOut } }
                                 }
 
                                 onValueChanged: {
@@ -1653,10 +1713,10 @@ Item {
                             width: parent.width
                             text: "≈ " + qsTr("%1 GB/hour at this bitrate (video only). Lower on slower connections.")
                                   .arg((StreamingPreferences.bitrateKbps * 0.00045).toFixed(1))
-                            font.family: VbTokens.fontBody
-                            font.pixelSize: VbTokens.sizeLabel
+                            font.family: VbTokens.fontText
+                            font.pixelSize: VbTokens.typeHelp
                             wrapMode: Text.Wrap
-                            color: VbTokens.textDim
+                            color: VbTokens.ink2
                         }
                     }
                 }
@@ -1666,47 +1726,14 @@ Item {
                 // path can't sustain the configured rate) plus the CONN_STATUS_POOR log
                 // recommendation. Live in-stream stepping remains pending protocol support
                 // (see the adaptive-bitrate NOTE in session.cpp). Redesign toggle-row visual.
-                CheckBox {
+                VbToggleRow {
                     id: adaptiveBitrateCheck
-                    width: parent.width
-                    height: 70
+                    text: qsTr("Adaptive bitrate")
                     checked: StreamingPreferences.adaptiveBitrate
                     onCheckedChanged: {
                         StreamingPreferences.adaptiveBitrate = checked
                     }
 
-                    indicator: Item {}
-                    background: Rectangle {
-                        anchors.bottom: parent.bottom
-                        width: parent.width
-                        height: 1
-                        color: VbTokens.strokeSoft
-                    }
-                    contentItem: Item {
-                        anchors.fill: parent
-                        Text {
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: qsTr("Adaptive bitrate")
-                            font.family: VbTokens.fontBody
-                            font.weight: Font.DemiBold
-                            font.pixelSize: 18
-                            color: VbTokens.text
-                        }
-                        Rectangle {
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 60; height: 34; radius: 999
-                            color: adaptiveBitrateCheck.checked ? VbTokens.accent : VbTokens.controlTrackOff
-                            Rectangle {
-                                width: 26; height: 26; radius: 13
-                                anchors.verticalCenter: parent.verticalCenter
-                                x: adaptiveBitrateCheck.checked ? parent.width - width - 4 : 4
-                                color: adaptiveBitrateCheck.checked ? VbTokens.textOnAccent : VbTokens.textDim
-                                Behavior on x { NumberAnimation { duration: 120 } }
-                            }
-                        }
-                    }
 
                     ToolTip.delay: 1000
                     ToolTip.timeout: 5000
@@ -1722,10 +1749,10 @@ Item {
                     visible: StreamingPreferences.bitrateKbps >
                              StreamingPreferences.getDefaultBitrate(StreamingPreferences.width, StreamingPreferences.height, StreamingPreferences.fps, StreamingPreferences.enableYUV444) * 2
                     text: "⚠ " + qsTr("This bitrate is much higher than recommended for the selected resolution. On Wi-Fi this often causes stutter or dropped frames — lower it if the stream isn't smooth.")
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
-                    color: VbTokens.statusWarning
+                    color: VbTokens.warning
                     topPadding: VbTokens.space1
                 }
 
@@ -1749,8 +1776,8 @@ Item {
                     width: parent.width
                     id: windowModeTitle
                     text: qsTr("Display mode")
-                    font.pixelSize: VbTokens.typeLabel
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeMeta
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
                     visible: SystemProperties.hasDesktopEnvironment
                 }
@@ -1855,9 +1882,9 @@ Item {
                     // as a caption while the lockout is active (BL-2296).
                     visible: windowModeComboBox.visible && windowModeComboBox.vrrForced
                     text: qsTr("Borderless windowed mode is required for active VRR streaming. Your saved display mode will be restored for non-VRR sessions.")
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
-                    color: VbTokens.textDim
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
+                    color: VbTokens.ink2
                     wrapMode: Text.Wrap
                 }
 
@@ -1865,8 +1892,8 @@ Item {
                     width: parent.width
                     id: videoScaleModeTitle
                     text: qsTr("Video scaling")
-                    font.pixelSize: VbTokens.typeLabel
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeMeta
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
                 }
 
@@ -1909,60 +1936,15 @@ Item {
 
                 // Redesign toggle-row (title + sublabel + pill switch). Matches the design's
                 // "V-Sync" row text exactly; the fuller explanation moves to the tooltip.
-                CheckBox {
+                VbToggleRow {
                     id: vsyncCheck
-                    width: parent.width
-                    height: 70
-                    hoverEnabled: true
+                    text: qsTr("V-Sync")
+                    description: qsTr("Reduces tearing; may add latency")
                     checked: StreamingPreferences.enableVsync
                     onCheckedChanged: {
                         StreamingPreferences.enableVsync = checked
                     }
 
-                    indicator: Item {}
-                    background: Rectangle {
-                        anchors.bottom: parent.bottom
-                        width: parent.width
-                        height: 1
-                        color: VbTokens.strokeSoft
-                    }
-                    contentItem: Item {
-                        anchors.fill: parent
-                        Column {
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 80
-                            spacing: VbTokens.space1
-                            Text {
-                                text: qsTr("V-Sync")
-                                font.family: VbTokens.fontBody
-                                font.weight: Font.DemiBold
-                                font.pixelSize: 18
-                                color: VbTokens.text
-                            }
-                            Text {
-                                width: parent.width
-                                text: qsTr("Reduces tearing; may add latency")
-                                font.family: VbTokens.fontBody
-                                font.pixelSize: VbTokens.sizeLabel
-                                color: VbTokens.textDim
-                                wrapMode: Text.Wrap
-                            }
-                        }
-                        Rectangle {
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 60; height: 34; radius: 999
-                            color: vsyncCheck.checked ? VbTokens.accent : VbTokens.controlTrackOff
-                            Rectangle {
-                                width: 26; height: 26; radius: 13
-                                anchors.verticalCenter: parent.verticalCenter
-                                x: vsyncCheck.checked ? parent.width - width - 4 : 4
-                                color: vsyncCheck.checked ? VbTokens.textOnAccent : VbTokens.textDim
-                                Behavior on x { NumberAnimation { duration: 120 } }
-                            }
-                        }
-                    }
 
                     ToolTip.delay: 1000
                     ToolTip.timeout: 5000
@@ -1979,13 +1961,13 @@ Item {
                 // has no effect — a VRR session always runs the pacing worker
                 // (00d01555), and a rejected one falls back to paced fixed V-sync —
                 // so the sublabel says so instead of offering a knob that does nothing.
-                CheckBox {
+                VbToggleRow {
                     id: framePacingCheck
-                    width: parent.width
-                    height: 70
-                    hoverEnabled: true
+                    text: qsTr("Frame pacing")
+                    description: StreamingPreferences.enableVrr
+                                 ? qsTr("No effect while Enable VRR is on: VRR always paces frames itself")
+                                 : qsTr("Reduces micro-stutter by delaying early frames")
                     enabled: StreamingPreferences.enableVsync
-                    opacity: enabled ? 1.0 : 0.5
                     // BL-2529: bind to the preference alone. The old
                     // "enableVsync && framePacing" binding meant turning V-Sync off
                     // drove `checked` to false, and onCheckedChanged then wrote that
@@ -2012,52 +1994,6 @@ Item {
                         }
                     }
 
-                    indicator: Item {}
-                    background: Rectangle {
-                        anchors.bottom: parent.bottom
-                        width: parent.width
-                        height: 1
-                        color: VbTokens.strokeSoft
-                    }
-                    contentItem: Item {
-                        anchors.fill: parent
-                        Column {
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 80
-                            spacing: VbTokens.space1
-                            Text {
-                                text: qsTr("Frame pacing")
-                                font.family: VbTokens.fontBody
-                                font.weight: Font.DemiBold
-                                font.pixelSize: 18
-                                color: VbTokens.text
-                            }
-                            Text {
-                                width: parent.width
-                                text: StreamingPreferences.enableVrr
-                                      ? qsTr("No effect while Enable VRR is on: VRR always paces frames itself")
-                                      : qsTr("Reduces micro-stutter by delaying early frames")
-                                font.family: VbTokens.fontBody
-                                font.pixelSize: VbTokens.sizeLabel
-                                color: VbTokens.textDim
-                                wrapMode: Text.Wrap
-                            }
-                        }
-                        Rectangle {
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 60; height: 34; radius: 999
-                            color: framePacingCheck.checked ? VbTokens.accent : VbTokens.controlTrackOff
-                            Rectangle {
-                                width: 26; height: 26; radius: 13
-                                anchors.verticalCenter: parent.verticalCenter
-                                x: framePacingCheck.checked ? parent.width - width - 4 : 4
-                                color: framePacingCheck.checked ? VbTokens.textOnAccent : VbTokens.textDim
-                                Behavior on x { NumberAnimation { duration: 120 } }
-                            }
-                        }
-                    }
 
                     ToolTip.delay: 1000
                     ToolTip.timeout: 8000
@@ -2069,11 +2005,10 @@ Item {
                 // v6.1.0-vrr9.1). Same toggle-row visual language as V-Sync /
                 // Frame pacing above. Enabling VRR auto-enables V-Sync (its
                 // precondition) rather than graying itself out.
-                CheckBox {
+                VbToggleRow {
                     id: vrrCheck
-                    width: parent.width
-                    height: 70
-                    hoverEnabled: true
+                    text: qsTr("Enable VRR (beta)")
+                    description: qsTr("Adaptive-sync presentation; turns on V-Sync automatically")
                     checked: StreamingPreferences.enableVrr
                     onCheckedChanged: {
                         if (checked !== StreamingPreferences.enableVrr) {
@@ -2086,50 +2021,6 @@ Item {
                         }
                     }
 
-                    indicator: Item {}
-                    background: Rectangle {
-                        anchors.bottom: parent.bottom
-                        width: parent.width
-                        height: 1
-                        color: VbTokens.strokeSoft
-                    }
-                    contentItem: Item {
-                        anchors.fill: parent
-                        Column {
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 80
-                            spacing: VbTokens.space1
-                            Text {
-                                text: qsTr("Enable VRR (beta)")
-                                font.family: VbTokens.fontBody
-                                font.weight: Font.DemiBold
-                                font.pixelSize: 18
-                                color: VbTokens.text
-                            }
-                            Text {
-                                width: parent.width
-                                text: qsTr("Adaptive-sync presentation; turns on V-Sync automatically")
-                                font.family: VbTokens.fontBody
-                                font.pixelSize: VbTokens.sizeLabel
-                                color: VbTokens.textDim
-                                wrapMode: Text.Wrap
-                            }
-                        }
-                        Rectangle {
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 60; height: 34; radius: 999
-                            color: vrrCheck.checked ? VbTokens.accent : VbTokens.controlTrackOff
-                            Rectangle {
-                                width: 26; height: 26; radius: 13
-                                anchors.verticalCenter: parent.verticalCenter
-                                x: vrrCheck.checked ? parent.width - width - 4 : 4
-                                color: vrrCheck.checked ? VbTokens.textOnAccent : VbTokens.textDim
-                                Behavior on x { NumberAnimation { duration: 120 } }
-                            }
-                        }
-                    }
 
                     ToolTip.delay: 1000
                     ToolTip.timeout: 5000
@@ -2173,7 +2064,7 @@ Item {
             id: videoDecodingGroupBox
             visible: settingsPage.category === 0
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
-            font.pixelSize: VbTokens.typeBody
+            font.pixelSize: VbTokens.typeMeta
 
             Column {
                 anchors.fill: parent
@@ -2187,8 +2078,8 @@ Item {
                     width: parent.width
                     id: resVDSTitle
                     text: qsTr("Video decoder")
-                    font.pixelSize: VbTokens.typeLabel
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeMeta
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
                 }
 
@@ -2240,10 +2131,10 @@ Item {
                     width: parent.width
                     visible: StreamingPreferences.videoDecoderSelection === StreamingPreferences.VDS_FORCE_SOFTWARE
                     text: "⚠ " + qsTr("Software decoding adds latency (≈8 ms vs ≈2 ms for hardware) and raises CPU/battery use. Prefer \"Automatic\" unless hardware decoding is broken on this device.")
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
-                    color: VbTokens.statusWarning
+                    color: VbTokens.warning
                     topPadding: VbTokens.space1
                 }
 
@@ -2251,8 +2142,8 @@ Item {
                     width: parent.width
                     id: resVCCTitle
                     text: qsTr("Video codec")
-                    font.pixelSize: VbTokens.typeLabel
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeMeta
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
                 }
 
@@ -2312,10 +2203,10 @@ Item {
                     width: parent.width
                     visible: StreamingPreferences.videoCodecConfig === StreamingPreferences.VCC_FORCE_AV1
                     text: qsTr("AV1 offers better quality at the same bitrate, but requires an Apollo/Sunshine host with an AV1-capable GPU (e.g. NVIDIA RTX 40, AMD RX 7000, Intel Arc). If streaming fails or falls back, choose \"Automatic\".")
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
-                    color: VbTokens.statusInfo
+                    color: VbTokens.info
                     topPadding: VbTokens.space1
                 }
 
@@ -2323,8 +2214,8 @@ Item {
                 Label {
                     width: parent.width
                     text: qsTr("Preferred renderer")
-                    font.pixelSize: VbTokens.typeLabel
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeMeta
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
                     topPadding: VbTokens.space3
                 }
@@ -2468,7 +2359,7 @@ Item {
             id: hostSettingsGroupBox
             visible: settingsPage.category === 3
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
-            font.pixelSize: VbTokens.typeBody
+            font.pixelSize: VbTokens.typeMeta
 
             Column {
                 anchors.fill: parent
@@ -2523,7 +2414,7 @@ Item {
             id: connectionGroupBox
             visible: settingsPage.category === 3
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
-            font.pixelSize: VbTokens.typeBody
+            font.pixelSize: VbTokens.typeMeta
 
             Column {
                 anchors.fill: parent
@@ -2569,7 +2460,7 @@ Item {
             id: artemisStreamingGroupBox
             visible: settingsPage.category === 3
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
-            font.pixelSize: VbTokens.typeBody
+            font.pixelSize: VbTokens.typeMeta
 
             Column {
                 anchors.fill: parent
@@ -2581,19 +2472,11 @@ Item {
 
                 Label {
                     width: parent.width
-                    text: qsTr("Client-side streaming enhancements")
-                    font.pixelSize: VbTokens.typeLabel
-                    font.family: VbTokens.fontBody
-                    wrapMode: Text.Wrap
-                }
-
-                Label {
-                    width: parent.width
                     text: qsTr("These features require an Apollo / Vibepollo host (they use Apollo's extended protocol — not available with plain Sunshine or GeForce Experience).")
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
-                    color: VbTokens.textDim
+                    color: VbTokens.ink2
                 }
 
                 // Virtual Display Control
@@ -2619,20 +2502,20 @@ Item {
                     width: parent.width
                     visible: virtualDisplayCheck.checked
                     text: qsTr("✓ Your Apollo / Vibepollo host will create a virtual display matching your selected resolution and refresh rate — recommended on a handheld (the host's physical monitor is left untouched).")
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
-                    color: VbTokens.statusSuccess
+                    color: VbTokens.live
                     leftPadding: VbTokens.space2
                 }
                 Label {
                     width: parent.width
                     visible: !virtualDisplayCheck.checked
                     text: qsTr("Without a virtual display, the stream uses the host's current physical display resolution. Enable this with an Apollo / Vibepollo host to match this device's resolution automatically.")
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
-                    color: VbTokens.textTertiary
+                    color: VbTokens.ink2
                     leftPadding: VbTokens.space2
                 }
 
@@ -2659,13 +2542,16 @@ Item {
                     Label {
                         id: scaleFactorLabel
                         text: qsTr("Scale Factor:")
-                        font.pixelSize: VbTokens.typeCaption
-                        font.family: VbTokens.fontBody
+                        font.pixelSize: VbTokens.typeHelp
+                        font.family: VbTokens.fontText
                         anchors.verticalCenter: parent.verticalCenter
                     }
 
                     Slider {
                         id: resolutionScaleSlider
+                        // Read by the hint bar ("Change" with the d-pad).
+                        property bool vbChangeable: true
+                        implicitHeight: VbTokens.px(48)
                         from: 50    // 50%
                         to: 200     // 200%
                         stepSize: 5
@@ -2691,23 +2577,25 @@ Item {
                             x: resolutionScaleSlider.leftPadding
                             y: resolutionScaleSlider.topPadding + resolutionScaleSlider.availableHeight / 2 - height / 2
                             width: resolutionScaleSlider.availableWidth
-                            height: 10
-                            radius: 6
-                            color: VbTokens.bgWindow
+                            height: VbTokens.px(10)
+                            radius: height / 2
+                            color: VbTokens.surface2
                             Rectangle {
                                 width: resolutionScaleSlider.visualPosition * parent.width
                                 height: parent.height
-                                radius: 6
-                                color: VbTokens.accent
+                                radius: height / 2
+                                color: VbTokens.ink
                             }
                         }
                         handle: Rectangle {
                             x: resolutionScaleSlider.leftPadding + resolutionScaleSlider.visualPosition * (resolutionScaleSlider.availableWidth - width)
                             y: resolutionScaleSlider.topPadding + resolutionScaleSlider.availableHeight / 2 - height / 2
-                            width: 26
-                            height: 26
-                            radius: 13
-                            color: VbTokens.text
+                            // Focused: a bigger handle (the slider has no row fill of its own).
+                            width: resolutionScaleSlider.activeFocus ? VbTokens.px(40) : VbTokens.px(28)
+                            height: width
+                            radius: width / 2
+                            color: VbTokens.ink
+                            Behavior on width { NumberAnimation { duration: VbTokens.motionFocus; easing.type: VbTokens.easeOut } }
                         }
 
                         onValueChanged: {
@@ -2718,10 +2606,10 @@ Item {
                     Label {
                         id: scaleValueLabel
                         text: resolutionScaleSlider.value + "%"
-                        font.pixelSize: VbTokens.typeCaption
-                        font.family: VbTokens.fontBody
+                        font.pixelSize: VbTokens.typeHelp
+                        font.family: VbTokens.fontText
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 40
+                        width: VbTokens.px(90)
                     }
                 }
             }
@@ -2732,7 +2620,7 @@ Item {
             id: audioSettingsGroupBox
             visible: settingsPage.category === 1
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
-            font.pixelSize: VbTokens.typeBody
+            font.pixelSize: VbTokens.typeMeta
 
             Column {
                 anchors.fill: parent
@@ -2746,8 +2634,8 @@ Item {
                     width: parent.width
                     id: resAudioTitle
                     text: qsTr("Audio configuration")
-                    font.pixelSize: VbTokens.typeLabel
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeMeta
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
                 }
 
@@ -2879,18 +2767,18 @@ Item {
                 Label {
                     width: parent.width
                     text: qsTr("Microphone input preview")
-                    font.pixelSize: VbTokens.typeLabel
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeMeta
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
                 }
 
                 Rectangle {
                     width: parent.width
-                    height: 16
-                    radius: 8
-                    color: VbTokens.bgWindow
-                    border.width: 1
-                    border.color: StreamingPreferences.microphoneMonitorSignalDetected ? VbTokens.statusSuccess : VbTokens.stroke
+                    height: VbTokens.px(16)
+                    radius: height / 2
+                    color: VbTokens.surface2
+                    border.width: StreamingPreferences.microphoneMonitorSignalDetected ? 1 : 0
+                    border.color: VbTokens.live
 
                     Rectangle {
                         anchors.left: parent.left
@@ -2899,15 +2787,15 @@ Item {
                         height: parent.height
                         radius: parent.radius
                         visible: StreamingPreferences.microphoneMonitorLevel > 0.001
-                        color: StreamingPreferences.microphoneMonitorSignalDetected ? VbTokens.statusSuccess : VbTokens.textTertiary
+                        color: StreamingPreferences.microphoneMonitorSignalDetected ? VbTokens.live : VbTokens.ink2
                     }
                 }
 
                 Label {
                     width: parent.width
                     wrapMode: Text.Wrap
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
                     text: StreamingPreferences.microphoneMonitorStatus + "\n" +
                           (StreamingPreferences.microphoneMonitorSignalDetected ?
                                qsTr("Input detected on the selected microphone.") :
@@ -2921,22 +2809,95 @@ Item {
             id: uiSettingsGroupBox
             visible: settingsPage.category === 4
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
-            font.pixelSize: VbTokens.typeBody
+            font.pixelSize: VbTokens.typeMeta
 
             Column {
                 anchors.fill: parent
                 spacing: VbTokens.space3
 
                 VbSectionHeader {
-                    text: qsTr("UI Settings")
+                    text: qsTr("Appearance")
+                }
+
+                // TV-style choice rows. Each writes its StreamingPreferences property directly;
+                // VbTokens binds to these, so the page re-themes / re-scales / swaps glyphs
+                // live. Persisted by StreamingPreferences.save() like every other setting here
+                // (StackView.onDeactivating, Component.onDestruction, aboutToQuit).
+                VbChoiceRow {
+                    id: themeRow
+                    text: qsTr("Theme")
+                    options: [qsTr("Dark"), qsTr("Light")]
+                    current: StreamingPreferences.uiTheme
+                    help: qsTr("Light suits a bright room. Dark is easier on the eyes at night.")
+                    onPicked: function(index) { StreamingPreferences.uiTheme = index }
+                }
+
+                VbChoiceRow {
+                    id: interfaceSizeRow
+                    text: qsTr("Interface size")
+                    options: VbTokens.scaleSteps.map(function(v) { return Math.round(v * 100) + " %" })
+                    current: StreamingPreferences.uiScaleIndex
+                    help: qsTr("Scales text, tiles and button hints.")
+                    onPicked: function(index) { StreamingPreferences.uiScaleIndex = index }
+                }
+
+                VbChoiceRow {
+                    id: glyphFamilyRow
+                    text: qsTr("Button glyphs")
+                    options: [qsTr("Automatic"), "Xbox", "PlayStation", "Nintendo", qsTr("Neutral"), qsTr("Keyboard")]
+                    current: StreamingPreferences.uiGlyphFamily
+                    help: qsTr("Automatic follows what you touched last: a controller or the keyboard.")
+                    onPicked: function(index) { StreamingPreferences.uiGlyphFamily = index }
+                }
+
+                // One help line for the focused choice row only. Kept in the layout when empty
+                // so moving focus in and out does not shift the rows below.
+                Text {
+                    width: parent.width
+                    text: themeRow.activeFocus ? themeRow.help
+                        : interfaceSizeRow.activeFocus ? interfaceSizeRow.help
+                        : glyphFamilyRow.activeFocus ? glyphFamilyRow.help
+                        : " "
+                    font.family: VbTokens.fontText
+                    font.pixelSize: VbTokens.typeHelp
+                    color: VbTokens.ink2
+                    wrapMode: Text.Wrap
+                    topPadding: VbTokens.px(4)
+                    bottomPadding: VbTokens.px(12)
+                }
+
+                VbToggleRow {
+                    id: showHintsCheck
+                    text: qsTr("Button hints")
+                    checked: StreamingPreferences.uiShowHints
+                    onCheckedChanged: StreamingPreferences.uiShowHints = checked
+                    ToolTip.text: qsTr("Show what each button does at the bottom of every screen.")
+                    ToolTip.delay: 1000
+                    ToolTip.visible: hovered
+                }
+
+                // Gate for the controller-nav UI sounds (UiSoundManager)
+                VbToggleRow {
+                    id: uiSoundsCheck
+                    text: qsTr("Navigation sounds")
+                    checked: StreamingPreferences.uiSounds
+                    onCheckedChanged: StreamingPreferences.uiSounds = checked
+                    ToolTip.text: qsTr("Play a short sound when moving focus or activating items with the gamepad or keyboard, including the in-stream Quick Menu.")
+                    ToolTip.delay: 1000
+                    ToolTip.visible: hovered
+                }
+
+                VbSectionHeader {
+                    text: qsTr("Window and language")
+                    topPadding: VbTokens.px(32)
                 }
 
                 Label {
                     width: parent.width
                     id: languageTitle
                     text: qsTr("Language")
-                    font.pixelSize: VbTokens.typeLabel
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeMeta
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
                 }
 
@@ -3114,8 +3075,8 @@ Item {
                     width: parent.width
                     id: uiDisplayModeTitle
                     text: qsTr("GUI display mode")
-                    font.pixelSize: VbTokens.typeLabel
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeMeta
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
                     visible: SystemProperties.hasDesktopEnvironment
                 }
@@ -3165,31 +3126,9 @@ Item {
                     }
                 }
 
-                // BL-2263 (Settings IA): relocated from the Gamepad card -
-                // app-wide appearance, nothing gamepad-specific.
-                Label {
-                    width: parent.width
-                    text: qsTr("Accent color")
-                    font.pixelSize: VbTokens.typeLabel
-                    font.family: VbTokens.fontBody
-                    wrapMode: Text.Wrap
-                }
-
-                AutoResizingComboBox {
-                    id: accentComboBox
-                    textRole: "text"
-                    hoverEnabled: true
-                    model: ListModel {
-                        ListElement { text: qsTr("Teal (default)") }
-                        ListElement { text: qsTr("Indigo") }
-                        ListElement { text: qsTr("Green") }
-                        ListElement { text: qsTr("Amber") }
-                    }
-                    Component.onCompleted: currentIndex = StreamingPreferences.uiAccentIndex
-                    onActivated: StreamingPreferences.uiAccentIndex = currentIndex
-                    ToolTip.text: qsTr("The accent color used across the redesigned UI.")
-                    ToolTip.delay: 1000
-                    ToolTip.visible: hovered
+                VbSectionHeader {
+                    text: qsTr("Notifications and system")
+                    topPadding: VbTokens.px(32)
                 }
 
                 VbToggleRow {
@@ -3208,17 +3147,6 @@ Item {
                     onCheckedChanged: {
                         StreamingPreferences.configurationWarnings = checked
                     }
-                }
-
-                // Gate for the controller-nav UI sounds (UiSoundManager)
-                VbToggleRow {
-                    id: uiSoundsCheck
-                    text: qsTr("Play navigation sounds")
-                    checked: StreamingPreferences.uiSounds
-                    onCheckedChanged: StreamingPreferences.uiSounds = checked
-                    ToolTip.text: qsTr("Play a short sound when moving focus or activating items with the gamepad or keyboard, including the in-stream Quick Menu.")
-                    ToolTip.delay: 1000
-                    ToolTip.visible: hovered
                 }
 
                 VbToggleRow {
@@ -3253,8 +3181,8 @@ Item {
                 Label {
                     width: parent.width
                     text: qsTr("Settings backup")
-                    font.pixelSize: VbTokens.typeLabel
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeMeta
+                    font.family: VbTokens.fontText
                     topPadding: VbTokens.space2
                 }
 
@@ -3294,9 +3222,9 @@ Item {
                     width: parent.width
                     text: ""
                     visible: text !== ""
-                    color: VbTokens.accent  // BL-2077: brand accent via token, single source of truth
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    color: VbTokens.ink
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
                 }
             }
@@ -3309,7 +3237,7 @@ Item {
             id: perfOverlayGroupBox
             visible: settingsPage.category === 4
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
-            font.pixelSize: VbTokens.typeBody
+            font.pixelSize: VbTokens.typeMeta
 
             Column {
                 anchors.fill: parent
@@ -3370,8 +3298,8 @@ Item {
                     width: parent.width
                     id: perfOverlayTextSizeTitle
                     text: qsTr("Performance overlay text size")
-                    font.pixelSize: VbTokens.typeLabel
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeMeta
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
                     visible: showPerformanceOverlay.checked
                 }
@@ -3420,8 +3348,8 @@ Item {
                     width: parent.width
                     id: perfOverlayPositionTitle
                     text: qsTr("Performance overlay position")
-                    font.pixelSize: VbTokens.typeLabel
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeMeta
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
                     visible: showPerformanceOverlay.checked
                 }
@@ -3474,14 +3402,16 @@ Item {
     }
 
     Column {
-        padding: VbTokens.space3
-        rightPadding: VbTokens.space5
-        bottomPadding: VbTokens.space6
+        id: settingsColumn2
         anchors.top: settingsColumn1.bottom
         anchors.left: settingsColumn1.left
-        id: settingsColumn2
-        width: settingsFlick.width - 20
-        spacing: VbTokens.space4
+        width: settingsFlick.width
+        padding: 0
+        leftPadding: settingsPage.rowInset
+        rightPadding: settingsPage.rowInset
+        // Only the Streaming category has groups in both columns: keep the group gap there.
+        topPadding: settingsColumn1.height > settingsColumn1.topPadding + 1 ? settingsColumn1.spacing : 0
+        spacing: settingsColumn1.spacing
 
         // Restyled to the Video-page card pattern. Bindings unchanged. The
         // capture-shortcuts checkbox + mode combo were a side-by-side Row; the toggle row is
@@ -3491,7 +3421,7 @@ Item {
             id: inputSettingsGroupBox
             visible: settingsPage.category === 2
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
-            font.pixelSize: VbTokens.typeBody
+            font.pixelSize: VbTokens.typeMeta
 
             Column {
                 anchors.fill: parent
@@ -3644,7 +3574,7 @@ Item {
             id: gamepadSettingsGroupBox
             visible: settingsPage.category === 2
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
-            font.pixelSize: VbTokens.typeBody
+            font.pixelSize: VbTokens.typeMeta
 
             Column {
                 anchors.fill: parent
@@ -3657,8 +3587,10 @@ Item {
                 Text {
                     id: padTest
                     width: parent.width
-                    color: VbTokens.accent
-                    font.pixelSize: VbTokens.typeBody
+                    color: VbTokens.ink2
+                    font.family: VbTokens.fontText
+                    font.pixelSize: VbTokens.typeHelp
+                    lineHeight: 1.2
                     wrapMode: Text.WordWrap
                     Timer {
                         interval: 150
@@ -3685,22 +3617,12 @@ Item {
                 }
 
                 // Redesign live tweaks (State model: showHints). Persisted via prefs.
-                VbToggleRow {
-                    id: showHintsCheck
-                    text: qsTr("Show the gamepad hint bar")
-                    checked: StreamingPreferences.uiShowHints
-                    onCheckedChanged: StreamingPreferences.uiShowHints = checked
-                    ToolTip.text: qsTr("Show the button-hint bar at the bottom of every screen.")
-                    ToolTip.delay: 1000
-                    ToolTip.visible: hovered
-                }
-
                 Label {
                     width: parent.width
                     id: quickMenuComboTitle
                     text: qsTr("Quick Menu shortcut")
-                    font.pixelSize: VbTokens.typeLabel
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeMeta
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
                 }
 
@@ -3835,7 +3757,7 @@ Item {
             id: advancedSettingsGroupBox
             visible: settingsPage.category === 5
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
-            font.pixelSize: VbTokens.typeBody
+            font.pixelSize: VbTokens.typeMeta
 
             Column {
                 anchors.fill: parent
@@ -3869,8 +3791,8 @@ Item {
                     width: parent.width
                     id: updateChannelTitle
                     text: qsTr("Software updates")
-                    font.pixelSize: VbTokens.typeLabel
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeMeta
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
                     topPadding: VbTokens.space2
                 }
@@ -3973,8 +3895,8 @@ Item {
                     id: updateStatusLabel
                     width: parent.width
                     text: AutoUpdateChecker.statusMessage
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
                 }
             }
@@ -3985,7 +3907,7 @@ Item {
             id: artemisSettingsGroupBox
             visible: settingsPage.category === 3
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
-            font.pixelSize: VbTokens.typeBody
+            font.pixelSize: VbTokens.typeMeta
 
             Column {
                 anchors.fill: parent
@@ -4021,8 +3943,8 @@ Item {
                 Label {
                     width: parent.width
                     text: qsTr("Remote play (stream from anywhere): set up Tailscale, then enable \"Prefer Tailscale addresses\" above.")
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
                     topPadding: VbTokens.space2
                 }
@@ -4049,28 +3971,28 @@ Item {
                     width: parent.width
                     text: ""
                     visible: text !== ""
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
                     topPadding: VbTokens.space1
                 }
                 Label {
                     width: parent.width
                     text: qsTr("Tip: on SteamOS, run scripts/setup-tailscale.sh for a one-command, no-sudo setup.")
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
-                    color: VbTokens.textTertiary
+                    color: VbTokens.ink2
                 }
 
                 // Note about Server Commands
                 Label {
                     width: parent.width
                     text: qsTr("Server Commands are available during streaming sessions via the game menu when connected to Apollo / Vibepollo hosts.")
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
-                    color: VbTokens.textTertiary
+                    color: VbTokens.ink2
                     topPadding: VbTokens.space3
                 }
             }
@@ -4084,7 +4006,7 @@ Item {
             id: systemInfoGroupBox
             visible: settingsPage.category === 5
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
-            font.pixelSize: VbTokens.typeBody
+            font.pixelSize: VbTokens.typeMeta
 
             Column {
                 anchors.fill: parent
@@ -4118,15 +4040,15 @@ Item {
                         spacing: VbTokens.space2
                         Label {
                             text: modelData.k
-                            font.pixelSize: VbTokens.typeLabel
-                            font.family: VbTokens.fontBody
-                            color: VbTokens.textTertiary
-                            Layout.preferredWidth: 200
+                            font.pixelSize: VbTokens.typeMeta
+                            font.family: VbTokens.fontText
+                            color: VbTokens.ink2
+                            Layout.preferredWidth: VbTokens.px(320)
                         }
                         Label {
                             text: modelData.v
-                            font.pixelSize: VbTokens.typeLabel
-                            font.family: VbTokens.fontBody
+                            font.pixelSize: VbTokens.typeMeta
+                            font.family: VbTokens.fontMono
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             textFormat: Text.PlainText
@@ -4137,10 +4059,10 @@ Item {
                 Label {
                     width: parent.width
                     text: qsTr("Useful when filing a bug report. The headless 'vibemis selftest' command reports the same kind of information for automated checks.")
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
-                    color: VbTokens.textTertiary
+                    color: VbTokens.ink2
                     topPadding: VbTokens.space2
                 }
             }
@@ -4151,7 +4073,7 @@ Item {
             id: aboutGroupBox
             visible: settingsPage.category === 5
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
-            font.pixelSize: VbTokens.typeBody
+            font.pixelSize: VbTokens.typeMeta
 
             Column {
                 anchors.fill: parent
@@ -4164,26 +4086,26 @@ Item {
                 Label {
                     width: parent.width
                     text: qsTr("Couchmis %1").arg(SystemProperties.versionString)
-                    font.pixelSize: VbTokens.typeBody
+                    font.pixelSize: VbTokens.typeMeta
                     font.bold: true
                     wrapMode: Text.Wrap
                 }
                 Label {
                     width: parent.width
                     text: qsTr("The actively maintained Apollo / Vibepollo game-streaming client for Windows, macOS, Linux and SteamOS.")
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
-                    color: VbTokens.textTertiary
+                    color: VbTokens.ink2
                 }
                 Label {
                     width: parent.width
                     text: "<a href=\"https://github.com/Akhu/Couchmis\">github.com/Akhu/Couchmis</a>"
                     onLinkActivated: SystemProperties.openUrl(link)
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
-                    color: VbTokens.textTertiary
+                    color: VbTokens.ink2
                 }
             }
         }
@@ -4196,7 +4118,7 @@ Item {
             id: helpLinksGroupBox
             visible: SystemProperties.hasBrowser && settingsPage.category === 5
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
-            font.pixelSize: VbTokens.typeBody
+            font.pixelSize: VbTokens.typeMeta
 
             Column {
                 anchors.fill: parent
@@ -4208,11 +4130,11 @@ Item {
 
                 Label {
                     width: parent.width
-                    text: qsTr("Couchmis is a Windows, macOS, Linux and SteamOS client for Apollo & Sunshine hosts. These open in your browser.")
-                    font.pixelSize: VbTokens.typeCaption
-                    font.family: VbTokens.fontBody
+                    text: qsTr("These open in your browser.")
+                    font.pixelSize: VbTokens.typeHelp
+                    font.family: VbTokens.fontText
                     wrapMode: Text.Wrap
-                    color: VbTokens.textTertiary
+                    color: VbTokens.ink2
                 }
 
                 Button {
@@ -4232,22 +4154,36 @@ Item {
     }
     }
 
-    // ---- Gamepad hint bar (redesign) ----
-    // The LB/RB hint matches real behavior: SdlGamepadKeyNavigation now forwards the shoulder
-    // buttons as Key_MediaPrevious/Key_MediaNext, handled by the page-root Keys.onPressed above to
-    // switch category (LB = previous, RB = next). The sidebar rows also stay focusable (D-pad/Tab
-    // reachable, Ⓐ/Return/click to select). Ⓑ / Esc pop the view via the StackView's key handlers.
+    // ---- Button hints. LB / RB (Q / E on a keyboard) switch category through the page-root
+    // Keys handler above; B / Esc pop the view through the StackView's key handlers. "Change"
+    // shows while a value that takes Left / Right (choice row, slider) holds focus. Each hint
+    // is also clickable. ----
+    readonly property var vbFocusItem: Window.activeFocusItem
+    readonly property bool focusChangeable: vbFocusItem !== null && vbFocusItem !== undefined
+                                            && vbFocusItem.vbChangeable === true
+
     VbHintBar {
         id: hintBar
         anchors.bottom: parent.bottom
         width: parent.width
-        hints: [
-            { glyph: "LB", label: "" },
-            { glyph: "RB", label: qsTr("Switch category") },
-            { glyph: "Ⓐ", label: qsTr("Toggle / adjust") }
-        ]
-        hintsRight: [
-            { glyph: "Ⓑ", label: qsTr("Back") }
-        ]
+        hints: (settingsPage.focusChangeable
+                ? [ { btn: "dpad-h", label: qsTr("Change"),
+                      action: function() {
+                          var it = settingsPage.vbFocusItem
+                          if (it && typeof it.step === "function") {
+                              it.step(1, true)
+                          }
+                          else if (it && typeof it.increase === "function") {
+                              it.increase()
+                              it.moved()
+                          }
+                      } } ]
+                : []).concat([
+            { btn: "lb", label: "",
+              action: function() { settingsPage.focusCategoryRow(Math.max(0, settingsPage.category - 1)) } },
+            { btn: "rb", label: qsTr("Category"),
+              action: function() { settingsPage.focusCategoryRow(Math.min(sidebarRepeater.count - 1, settingsPage.category + 1)) } },
+            { btn: "east", label: qsTr("Back"), action: function() { window.goBack() } }
+        ])
     }
 }

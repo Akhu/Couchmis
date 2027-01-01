@@ -10,6 +10,10 @@
         <file alias="res/couchmis-128.png">res/couchmis-128.png</file>
         <file alias="fonts/Sora.ttf">fonts/Sora.ttf</file>
         <file alias="fonts/Manrope.ttf">fonts/Manrope.ttf</file>
+        <file alias="fonts/Geist.ttf">fonts/Geist.ttf</file>
+        <file alias="fonts/GeistMono.ttf">fonts/GeistMono.ttf</file>
+        <file alias="fonts/BarlowCondensed-SemiBold.ttf">fonts/BarlowCondensed-SemiBold.ttf</file>
+        <file alias="fonts/BarlowCondensed-Bold.ttf">fonts/BarlowCondensed-Bold.ttf</file>
         <file>res/sounds/nav_tick.wav</file>
         <file>res/sounds/nav_blip.wav</file>
         <file>res/ic_videogame_asset_white_48px.svg</file>

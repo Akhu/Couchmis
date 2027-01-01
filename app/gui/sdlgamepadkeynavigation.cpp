@@ -1,6 +1,8 @@
 #include "sdlgamepadkeynavigation.h"
 
 #include <QKeyEvent>
+
+#include "inputmode.h"
 #include <QGuiApplication>
 #include <QWindow>
 #include <QFile>
@@ -152,6 +154,10 @@ void SdlGamepadKeyNavigation::onPollingTimerFired()
                     }
                     downMask &= ~bit;
                 }
+            }
+
+            if (event.type == SDL_CONTROLLERBUTTONDOWN) {
+                InputMode::instance()->noteGamepad(SDL_GameControllerFromInstanceID(event.cbutton.which));
             }
 
             QEvent::Type type =

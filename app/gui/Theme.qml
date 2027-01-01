@@ -11,20 +11,20 @@ import Vibemis.Redesign 1.0
 QtObject {
     // ---- Color ----
     readonly property color accent:        VbTokens.accent  // BL-2077: single source of truth (VbTokens brand accent, default #00CCCC)
-    readonly property color accentPressed: "#00A3A3"
-    readonly property color background:    "#303030"  // app root
-    readonly property color surface:       "#2D2D2D"  // raised surfaces / overlays
-    readonly property color surfaceAlt:    "#424242"  // popups / combo dropdowns
-    readonly property color border:        "#444444"
-    readonly property color textPrimary:   "#FFFFFF"
-    readonly property color textSecondary: "#CCCCCC"
-    readonly property color textTertiary:  "#AAAAAA"
-    readonly property color textDisabled:  "#777777"
-    readonly property color success:       "#4CAF50"
-    readonly property color warning:       "#E0A030"  // the single amber
-    readonly property color error:         "#F44336"
-    readonly property color info:          "#80A0C0"
-    readonly property color scrim:         "#D0000000"
+    readonly property color accentPressed: VbTokens.accentPressed
+    readonly property color background:    VbTokens.ground  // app root
+    readonly property color surface:       VbTokens.surface  // raised surfaces / overlays
+    readonly property color surfaceAlt:    VbTokens.surface2  // popups / combo dropdowns
+    readonly property color border:        VbTokens.line
+    readonly property color textPrimary:   VbTokens.ink
+    readonly property color textSecondary: VbTokens.ink2
+    readonly property color textTertiary:  VbTokens.ink2
+    readonly property color textDisabled:  VbTokens.ink3
+    readonly property color success:       VbTokens.live
+    readonly property color warning:       VbTokens.warning  // the single amber
+    readonly property color error:         VbTokens.danger
+    readonly property color info:          VbTokens.info
+    readonly property color scrim:         VbTokens.scrim
 
     // ---- Typography (pointSize; pair with bold where noted in DESIGN_SYSTEM.md) ----
     readonly property int fontDisplay: 24  // overlay/Quick Menu title (bold)

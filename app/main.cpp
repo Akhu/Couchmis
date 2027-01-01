@@ -62,6 +62,7 @@
 #include "streaming/bitraterescuepolicy.h"
 #include "settings/streamingpreferences.h"
 #include "gui/sdlgamepadkeynavigation.h"
+#include "gui/inputmode.h"
 #include "gui/uisoundmanager.h"
 #include "backend/clipboardmanager.h"
 #include "backend/servercommandmanager.h"
@@ -1340,6 +1341,12 @@ int main(int argc, char *argv[])
     // OFL-licensed; sources in app/fonts/*-OFL.txt (variable fonts cover all weights).
     QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/Sora.ttf"));
     QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/Manrope.ttf"));
+    // TV redesign typefaces: Barlow Condensed for titles and hints, Geist for UI text,
+    // Geist Mono for figures. OFL, sources in app/fonts/*-OFL.txt.
+    QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/Geist.ttf"));
+    QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/GeistMono.ttf"));
+    QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/BarlowCondensed-SemiBold.ttf"));
+    QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/BarlowCondensed-Bold.ttf"));
 
 #ifdef STEAM_LINK
     // Qt 5.9 from the Steam Link SDK is not able to load any fonts
@@ -1395,6 +1402,10 @@ int main(int argc, char *argv[])
     app.setDesktopFileName(QString::fromLatin1(desktopId));
     qputenv("SDL_VIDEO_WAYLAND_WMCLASS", desktopId);
     qputenv("SDL_VIDEO_X11_WMCLASS", desktopId);
+
+    // Last-used input device (keyboard vs gamepad family) for button glyphs.
+    app.installEventFilter(InputMode::instance());
+    qmlRegisterSingletonInstance("InputMode", 1, 0, "InputMode", InputMode::instance());
 
     // Register our C++ types for QML
     qmlRegisterType<ComputerModel>("ComputerModel", 1, 0, "ComputerModel");

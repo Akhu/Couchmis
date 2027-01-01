@@ -5,6 +5,7 @@
         <file>gui/VbFocusRing.qml</file>
         <file>gui/VbDropShadow.qml</file>
         <file>gui/VbHintBar.qml</file>
+        <file>gui/VbGlyph.qml</file>
         <file>gui/VbBadge.qml</file>
         <file>gui/VbStatusPill.qml</file>
         <file>gui/VbCard.qml</file>

@@ -1,156 +1,232 @@
 pragma Singleton
-import QtQuick 2.9
+import QtQuick 2.15
 import StreamingPreferences 1.0
+import InputMode 1.0
 
-// Vibemis redesign design tokens.
-// Dark theme only. Canvas 1920x1200 (Legion Go S),
-// scales to 1280x800 (Steam Deck) via anchors/Layouts — never hard-code coordinates against these.
-// Registered as a QML singleton in app/main.cpp: qmlRegisterSingletonType(qrc:/gui/VbTokens.qml).
+// Couchmis design tokens — TV redesign ("couch" direction).
+// Reference: the "Couchmis — refonte UI TV" design canvas (1920x1080 TV frames).
+//
+// - Two themes (dark / light), chosen in Settings > Interface (StreamingPreferences.uiTheme).
+// - Every size goes through px(): values are authored for a 1080p TV, then multiplied by the
+//   viewport (so a 1280x800 Deck gets the same proportions) and by the user's interface size.
+// - Focus is the inverse of the ground (no accent colour, no glow). Colour only means something:
+//   live / danger / warning.
+// - Titles and button hints use Barlow Condensed in caps; everything else Geist; figures Geist Mono.
+//
+// Registered as a QML singleton in app/main.cpp (qrc:/gui/VbTokens.qml, "Vibemis.Redesign").
+// Legacy names from the previous dark-only token set are kept below and re-pointed at this
+// palette, so screens that still use them follow the theme and the scale.
 QtObject {
     id: t
 
-    // ---- Color ----
-    readonly property color bgApp:        "#08090B"  // outermost app bg behind the rounded window
-    readonly property color bgWindow:     "#0E1013"  // main screen background
-    readonly property color bgElev:       "#15181D"  // cards, panels, dialogs, sidebar rows
-    readonly property color bgElev2:      "#1B1F26"  // focused/selected surface fill, chips
-    readonly property color bgFooter:     "#0B0D10"  // bottom gamepad hint bar
-    readonly property color stroke:       Qt.rgba(1, 1, 1, 0.08)  // default 1px card border
-    readonly property color strokeSoft:   Qt.rgba(1, 1, 1, 0.06)  // header/footer dividers
-    readonly property color text:         "#ECEEF1"  // primary text
-    readonly property color textDim:      "#98A1AB"  // secondary / label text
-    readonly property color textMute:     "#B9C0C8"  // tertiary / inactive item labels
+    // ======================================================================
+    //  Theme
+    // ======================================================================
+    readonly property bool light: StreamingPreferences.uiTheme === 1
 
-    // Accent is swappable — one of the 4 curated values. Index 0 is the Vibemis brand
-    // teal #00CCCC (BL-2077): the single canonical accent that Theme.qml + all literals now
-    // resolve through, and the anchor for the P3.17/P3.18 design work.
-    readonly property var accentOptions:  ["#00CCCC", "#7C8CF8", "#3ED598", "#F0A868"]
-    // Bound to the saved preference (Settings > accent picker); persists across restarts.
+    readonly property color ground:   light ? "#F2F1ED" : "#0F1113"   // screen background
+    readonly property color surface:  light ? "#FFFFFF" : "#1A1D21"   // tiles, panels, rows
+    readonly property color surface2: light ? "#E7E5E0" : "#24282D"   // chips, switch track, hover
+    readonly property color line:     light ? Qt.rgba(0, 0, 0, 0.09) : Qt.rgba(1, 1, 1, 0.09)
+    readonly property color ink:      light ? "#15171A" : "#F3F1EC"   // primary text
+    readonly property color ink2:     light ? "#555A61" : "#A7ABB0"   // secondary text (AA on ground)
+    readonly property color ink3:     light ? "#62676E" : "#878C92"   // tertiary / offline (AA on ground)
+    readonly property color focusBg:  light ? "#15171A" : "#F3F1EC"   // focused element fill = inverse
+    readonly property color focusInk: light ? "#F7F6F2" : "#0F1113"   // text on a focused element
+    readonly property color live:     light ? "#17784A" : "#6FD49B"   // online, running, switch on
+    readonly property color danger:   light ? "#B93A2B" : "#FF8F80"   // destructive
+    readonly property color warning:  light ? "#8A5A05" : "#E0A030"   // advisory
+    readonly property color info:     light ? "#3C6A96" : "#80A0C0"   // neutral note
+    readonly property color scrim:    Qt.rgba(8 / 255, 9 / 255, 11 / 255, light ? 0.45 : 0.62)
+
+    // ======================================================================
+    //  Scale
+    // ======================================================================
+    readonly property var scaleSteps: [0.9, 1.0, 1.15, 1.3, 1.5]
+    readonly property real userScale: scaleSteps[Math.max(0, Math.min(scaleSteps.length - 1,
+                                                                      StreamingPreferences.uiScaleIndex))]
+    // Set by main.qml from the window height. Authored sizes are for 1080 px.
+    property real viewportHeight: 1080
+    readonly property real viewportFactor: Math.max(0.6, Math.min(2.0, viewportHeight / 1080))
+    readonly property real scale: userScale * viewportFactor
+    function px(v) { return Math.round(v * scale) }
+
+    // ======================================================================
+    //  Type
+    // ======================================================================
+    readonly property string fontTitle: "Barlow Condensed"   // caps titles + hint labels
+    readonly property string fontText:  "Geist"
+    readonly property string fontMono:  "Geist Mono"
+
+    readonly property int typeHero:   px(132)  // focused game title
+    readonly property int typeScreen: px(72)   // screen titles (HOSTS, SETTINGS)
+    readonly property int typeTile:   px(54)   // host names
+    readonly property int typePoster: px(36)   // poster titles
+    readonly property int typeHint:   px(30)   // button-hint labels
+    readonly property int typeRow:    px(28)   // list rows, settings rows
+    readonly property int typeMeta:   px(24)   // status lines, values
+    readonly property int typeHelp:   px(22)   // help lines — nothing smaller
+    // Tight caps: -0.01em, in px for font.letterSpacing.
+    function tight(size) { return -0.01 * size }
+
+    // ======================================================================
+    //  Layout
+    // ======================================================================
+    readonly property int safeX:      px(112)  // TV title-safe side margin
+    readonly property int safeTop:    px(72)
+    readonly property int safeBottom: px(64)
+    readonly property int gapTile:    px(40)
+    readonly property int gapPoster:  px(32)
+    readonly property int tileW:      px(440)
+    readonly property int tileH:      px(320)
+    readonly property int posterW:    px(240)
+    readonly property int posterH:    px(360)
+    readonly property int rowH:       px(96)
+    readonly property int glyphSize:  px(56)   // hint glyphs
+    readonly property int radiusTile:   px(28)
+    readonly property int radiusPoster: px(20)
+    readonly property int radiusRow:    px(22)
+
+    // ---- Focus: inverse fill, ring with a gap, small lift ----
+    readonly property int  focusRingWidth: Math.max(2, px(4))
+    readonly property int  focusRingGap:   Math.max(2, px(6))
+    readonly property real focusLift:      1.04
+
+    // ======================================================================
+    //  Motion (ms). Short, eased out, never blocking: a new press cancels and lands.
+    // ======================================================================
+    property bool reduceMotion: false
+    readonly property int motionFocus:      reduceMotion ? 0 : 140   // highlight / ring move
+    readonly property int motionPush:       reduceMotion ? 0 : 240   // screen push / pop
+    readonly property int motionOverlayIn:  reduceMotion ? 0 : 260   // quick menu, sheets
+    readonly property int motionOverlayOut: reduceMotion ? 0 : 180
+    readonly property int motionFade:       reduceMotion ? 100 : 120 // glyph swap, cross-fades
+    readonly property int motionPress:      reduceMotion ? 0 : 80
+    readonly property int easeOut:      Easing.OutCubic
+    readonly property int easeOutStrong: Easing.OutQuint
+    readonly property int easeIn:       Easing.InCubic
+
+    // ======================================================================
+    //  Button glyphs
+    // ======================================================================
+    // "keyboard", "xbox", "playstation", "nintendo" or "generic".
+    readonly property string glyphFamily: {
+        switch (StreamingPreferences.uiGlyphFamily) {
+        case 1: return "xbox"
+        case 2: return "playstation"
+        case 3: return "nintendo"
+        case 4: return "generic"
+        case 5: return "keyboard"
+        default: return InputMode.keyboard ? "keyboard" : InputMode.gamepadFamily
+        }
+    }
+    property bool showHints: StreamingPreferences.uiShowHints
+
+    // ======================================================================
+    //  Legacy names (previous dark-only token set), re-pointed at the palette above.
+    // ======================================================================
+    readonly property color bgApp:     ground
+    readonly property color bgWindow:  ground
+    readonly property color bgElev:    surface
+    readonly property color bgElev2:   surface2
+    readonly property color bgFooter:  ground
+    readonly property color stroke:    line
+    readonly property color strokeSoft: line
+    readonly property color text:      ink
+    readonly property color textDim:   ink2
+    readonly property color textMute:  ink2
+
+    // No brand accent on surfaces any more: "accent" is the focus colour (inverse of the ground).
+    readonly property var accentOptions: ["#00CCCC", "#7C8CF8", "#3ED598", "#F0A868"]
     property int accentIndex: StreamingPreferences.uiAccentIndex
-    readonly property color accent:       accentOptions[accentIndex]
-    readonly property color accentHi:     "#6ADDE7"  // accent gradient light stop / link hover
+    readonly property color accent:       focusBg
+    readonly property color accentHi:     focusBg
+    readonly property color accentPressed: ink2
+    readonly property color textOnAccent: focusInk
 
-    readonly property color statusOnline:  "#3ED598"  // online dot, RESUME badge
-    readonly property color statusOffline: "#5A626C"  // offline dot / greyed monitor
-    readonly property color statusDanger:  "#F26D6D"  // destructive (Delete PC)
+    readonly property color statusOnline:  live
+    readonly property color statusOffline: ink3
+    readonly property color statusDanger:  danger
 
-    readonly property color textOnAccent: "#08090B"  // text on an accent-filled button
+    readonly property string fontDisplay: fontTitle
+    readonly property string fontBody:    fontText
+    readonly property int sizeScreenTitle:  typeScreen
+    readonly property int sizeSectionTitle: px(44)
+    readonly property int sizeCardName:     px(40)
+    readonly property int sizeBody:         px(26)
+    readonly property int sizeLabel:        typeMeta
+    readonly property int sizeBadge:        typeHelp
+    readonly property int sizeWordmark:     px(30)
+    readonly property real wordmarkSpacing: 0
+    readonly property real badgeSpacing:    0.6
 
-    // ---- Typography (families + sizes; weights per the type scale) ----
-    readonly property string fontDisplay: "Sora"     // titles, card names, wordmark, all-caps labels
-    readonly property string fontBody:    "Manrope"  // body + UI text
-    readonly property int sizeScreenTitle:  34
-    readonly property int sizeSectionTitle: 28
-    readonly property int sizeCardName:     27
-    readonly property int sizeBody:         16
-    readonly property int sizeLabel:        14
-    readonly property int sizeBadge:        13
-    readonly property int sizeWordmark:     21
-    readonly property real wordmarkSpacing: 3.0
-    readonly property real badgeSpacing:    1.2
-
-    // ---- Radius ----
-    readonly property int radiusWindow:     20
-    readonly property int radiusCard:       16
-    readonly property int radiusDialog:     24
-    readonly property int radiusControl:    14
-    readonly property int radiusIconButton: 14
+    readonly property int radiusWindow:     px(20)
+    readonly property int radiusCard:       radiusTile
+    readonly property int radiusDialog:     px(28)
+    readonly property int radiusControl:    px(16)
+    readonly property int radiusIconButton: px(16)
     readonly property int radiusPill:       999
-    readonly property int radiusBadge:      7
+    readonly property int radiusBadge:      px(8)
 
-    // ---- Spacing ----
-    readonly property int screenPadX: 56
-    readonly property int screenPadY: 52
-    readonly property int headerH:    84
-    readonly property int footerH:    72
-    readonly property int cardGap:    32
-    readonly property int tileGap:    36
-    readonly property int iconButton: 52
+    readonly property int screenPadX: safeX
+    readonly property int screenPadY: safeTop
+    readonly property int headerH:    px(96)
+    readonly property int footerH:    px(96)
+    readonly property int cardGap:    gapTile
+    readonly property int tileGap:    gapPoster
+    readonly property int iconButton: px(64)
 
-    // ---- Gamepad ergonomics ----
-    readonly property int minHitTarget: 56
-    readonly property int listRowH:     66
-    readonly property int buttonGlyphD: 30
+    readonly property int minHitTarget: px(64)
+    readonly property int listRowH:     rowH
+    readonly property int buttonGlyphD: glyphSize
 
-    // ---- Focus ring recipe (2px accent border + 5px accent@22% glow + drop; focused fill = bgElev2) ----
-    readonly property int   focusBorder:      2
-    readonly property int   focusGlow:        5
-    readonly property real  focusGlowAlpha:   0.22
-    readonly property color focusedFill:      bgElev2
-    // Semi-transparent accent for the glow layer.
-    readonly property color focusGlowColor:   Qt.rgba(accent.r, accent.g, accent.b, focusGlowAlpha)
+    readonly property int   focusBorder:    focusRingWidth
+    readonly property int   focusGlow:      0
+    readonly property real  focusGlowAlpha: 0
+    readonly property color focusedFill:    surface2
+    readonly property color focusGlowColor: "transparent"
 
-    // ---- Motion (ms) ----
-    readonly property int onlinePulseMs: 2400   // opacity 1 -> 0.45 -> 1, infinite
-    readonly property int caretBlinkMs:  1000   // Add-PC input caret
-    readonly property int sheetInMs:     220    // side-sheet slide-in
-    readonly property color dialogScrim: Qt.rgba(4/255, 5/255, 7/255, 0.72)
-    readonly property color sheetScrim:  Qt.rgba(4/255, 5/255, 7/255, 0.60)
+    readonly property int onlinePulseMs: 2400
+    readonly property int caretBlinkMs:  1000
+    readonly property int sheetInMs:     motionOverlayIn
+    readonly property color dialogScrim: scrim
+    readonly property color sheetScrim:  scrim
 
-    // ---- Global UI flags ----
-    property bool showHints: StreamingPreferences.uiShowHints   // gamepad hint-bar visibility (Settings toggle)
+    readonly property color surfaceSunken:  ground
+    readonly property color surfaceBase:    ground
+    readonly property color surfaceRaised:  surface
+    readonly property color surfaceOverlay: surface2
+    readonly property color surfaceFooter:  ground
+    readonly property color divider:        line
+    readonly property color dividerSoft:    line
 
-    // ========================================================================
-    //  SEMANTIC TOKEN LAYER  (BL-2107 / P3.17 design pass)
-    //  Role-named tokens layered OVER the base tokens above. New / restyled
-    //  surfaces reference these by ROLE ("what is this element?") instead of a
-    //  raw base token, so intent is explicit and a future theme swap re-points
-    //  roles rather than pages. Every entry either ALIASES a base token (zero
-    //  new pixels) or is a NEW value whose WCAG AA contrast on the app's actual
-    //  dark surfaces is computed and tabulated in docs/DESIGN_SYSTEM.md.
-    //  Purely additive — already-migrated pages that read base tokens directly
-    //  (PcView, AppView, Toast, ClipboardSettings, QuickMenu) are untouched.
-    // ========================================================================
+    readonly property color textPrimary:   ink
+    readonly property color textSecondary: ink2
+    readonly property color textTertiary:  ink2
+    readonly property color textDisabled:  ink3
 
-    // ---- Surface / background scale (sunken -> raised) ----
-    readonly property color surfaceSunken:  bgApp       // #08090B  behind the rounded window
-    readonly property color surfaceBase:    bgWindow    // #0E1013  screen background
-    readonly property color surfaceRaised:  bgElev      // #15181D  cards, panels, sidebar rows
-    readonly property color surfaceOverlay: bgElev2     // #1B1F26  focused/selected fill, chips
-    readonly property color surfaceFooter:  bgFooter    // #0B0D10  gamepad hint bar
-    readonly property color divider:        stroke      // 1px card border      (white @ 8%)
-    readonly property color dividerSoft:    strokeSoft  // header/footer divider (white @ 6%)
+    readonly property color interactiveHover:   surface2
+    readonly property color interactiveFocus:   surface2
+    readonly property color interactivePressed: surface
+    readonly property color controlTrackOff:    surface2
+    readonly property color controlTrackOn:     live
+    readonly property real  disabledOpacity:    0.38
 
-    // ---- Text hierarchy (contrast tags are vs surfaceRaised #15181D) ----
-    readonly property color textPrimary:   text         // #ECEEF1  15.3:1  AAA  headings, values
-    readonly property color textSecondary: textDim       // #98A1AB   6.8:1  AA   labels, secondary
-    readonly property color textTertiary:  "#A9AFB6"     //           8.0:1  AAA  captions, hints, helper lines
-    readonly property color textDisabled:  "#5A626C"     //           2.9:1  large/decorative only (disabled)
-    // textOnAccent (#08090B) is defined in the base block above — text on an accent fill.
+    readonly property color statusSuccess: live
+    readonly property color statusWarning: warning
+    readonly property color statusInfo:    info
 
-    // ---- Interactive states: normal / hover / focus / pressed / disabled ----
-    readonly property color accentPressed:      "#00A3A3" // pressed accented control (matches legacy Theme.accentPressed)
-    readonly property color interactiveHover:   bgElev2    // row / list-item / icon-button hover fill
-    readonly property color interactiveFocus:   focusedFill// focused fill (= bgElev2) — pair with the focus ring
-    readonly property color interactivePressed: bgElev     // pressed neutral fill (recedes under the press)
-    readonly property color controlTrackOff:    "#2A2F37"  // toggle / switch OFF track (accent = ON)
-    readonly property color controlTrackOn:     accent     // toggle / switch ON  track
-    readonly property real  disabledOpacity:    0.38       // whole-control disabled dim (opacity multiplier)
+    readonly property int space1: px(6)
+    readonly property int space2: px(10)
+    readonly property int space3: px(16)
+    readonly property int space4: px(24)
+    readonly property int space5: px(36)
+    readonly property int space6: px(48)
 
-    // ---- Status / feedback (contrast tags vs surfaceRaised #15181D) ----
-    readonly property color statusSuccess: statusOnline // #3ED598  9.5:1  AAA  positive / recommended (✓)
-    readonly property color statusWarning: "#E0A030"    //          7.8:1  AAA  advisory / caution (⚠) — the single amber
-    readonly property color statusInfo:    "#80A0C0"    //          6.5:1  AA   neutral informational note
-    // statusDanger (#F26D6D) and statusOffline (#5A626C) are defined in the base block above.
-
-    // ---- Spacing scale (4px base, 6 steps) ----
-    // Small, named intra-component scale. Screen-frame constants (screenPadX/Y,
-    // headerH, cardGap, tileGap) stay as their own tuned base tokens above.
-    readonly property int space1:  4   // tight: icon->text, label->helper line
-    readonly property int space2:  8   // intra-component, list-row gaps
-    readonly property int space3: 12   // default control spacing, group inner padding
-    readonly property int space4: 16   // between form groups
-    readonly property int space5: 24   // section separation
-    readonly property int space6: 32   // major block separation (= cardGap)
-
-    // ---- Type scale (6 roles; aliases over the pixel size* base tokens) ----
-    // Redesign surfaces use these pixel roles with fontDisplay (titles/labels)
-    // or fontBody (copy). Legacy pointSize surfaces (SettingsView) are tracked
-    // for a later type pass — see docs/design/specs/.
-    readonly property int typeDisplay: sizeScreenTitle  // 34  screen titles, big empty states
-    readonly property int typeTitle:   sizeSectionTitle // 28  section titles
-    readonly property int typeHeading: sizeCardName     // 27  card / PC names
-    readonly property int typeBody:    sizeBody         // 16  body copy, control text
-    readonly property int typeLabel:   sizeLabel        // 14  field labels, menu items
-    readonly property int typeCaption: sizeBadge        // 13  captions, badges, hints
+    readonly property int typeDisplay: typeScreen
+    readonly property int typeTitle:   px(44)
+    readonly property int typeHeading: px(40)
+    readonly property int typeBody:    sizeBody
+    readonly property int typeLabel:   typeMeta
+    readonly property int typeCaption: typeHelp
 }

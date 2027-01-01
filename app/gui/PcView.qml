@@ -1,7 +1,8 @@
-import QtQuick 2.9
+import QtQuick 2.15
 import QtQuick.Controls 2.2
 import Theme 1.0
 import QtQuick.Layouts 1.3
+import QtQuick.Shapes 1.15
 
 import ComputerModel 1.0
 import Vibemis.Redesign 1.0
@@ -11,160 +12,18 @@ import StreamingPreferences 1.0
 import SystemProperties 1.0
 import SdlGamepadKeyNavigation 1.0
 
-CenteredGridView {
+// Hosts screen. "HOSTS", then one row of host tiles plus an "Add host" tile, vertically centred
+// between the global header (main.qml) and the hint bar. More hosts than fit: the row scrolls
+// sideways and follows the focused tile.
+//
+// The row is a GridView flowing top-to-bottom with a single row (NavigableItemDelegate needs a
+// GridView), so every column holds one tile and the view scrolls horizontally.
+FocusScope {
+    id: pcView
+
     property ComputerModel computerModel : createModel()
 
-    id: pcGrid
-    focus: true
-    activeFocusOnTab: true
-
-    // Freeze repro hardening: when focus enters the grid from the global toolbar
-    // (touch the Refresh icon, then press Down), land on a REAL host delegate so the d-pad
-    // drives the cards immediately. The repro was "toolbar d-pad works, but the
-    // moment focus reaches the cards d-pad stops" — with currentIndex still -1 the GridView had
-    // no current item to move from. count>0 excludes the ghost "Add a computer" cell.
-    //
-    // The ghost-selection reset lives here too (QML forbids a second onActiveFocusChanged — a duplicate handler
-    // fails the WHOLE component at runtime, which shipped one beta as a blank home page):
-    // losing focus also clears the ghost d-pad selection.
-    onActiveFocusChanged: {
-        if (activeFocus && currentIndex === -1 && count > 0) {
-            currentIndex = 0
-        }
-        if (!activeFocus) {
-            ghostSelected = false
-        }
-    }
-    // Redesign: the grid content is inset so it clears the fixed per-screen header
-    // (title + host count + icon buttons) and the bottom gamepad hint bar. See the chrome
-    // block below. The global toolbar is collapsed for PcView in main.qml (redesignScreen).
-    topMargin: pcChromeHeader.height + 12
-    // When hosts don't fill a full row, CenteredGridView skips centering and falls
-    // back to minMargin (default 10px) — cards hugged the screen edge, misaligned with the
-    // 56px header and visually clipping the focus ring's outer glow. Align partial rows with
-    // the redesign's screen padding instead.
-    minMargin: VbTokens.screenPadX
-    // The "Add a computer" ghost card is hand-placed at the index==count cell (see the delegate's
-    // sibling below). GridView.contentHeight only counts real delegates, so when the last row is FULL
-    // (count is a multiple of the column count) the ghost card starts a brand-new virtual row at
-    // y==contentHeight and can't be scrolled into view. Reserve an extra row of bottom clearance in
-    // that case so it's always reachable. (Code-review MED finding.)
-    bottomMargin: (pcHintBar.visible ? pcHintBar.height : 0) + 12
-                  + ((count > 0 && (count % Math.max(1, Math.floor(itemsPerRow))) === 0) ? cellHeight : 0)
-    // Redesign: 430px rich host cards (gap 32) in a centered wrapping row.
-    cellWidth: 462; cellHeight: 274;
-    objectName: qsTr("Computers")
-
-    // D-pad selection state for the Add-a-computer ghost — WITHOUT focus. The
-    // freeze RCA forbids focusing a non-delegate inside the GridView's focus scope,
-    // so the grid keeps activeFocus + currentIndex and the ghost merely PAINTS selected;
-    // Ⓐ/Return on the current delegate opens Add-PC while this is set. Cleared by any
-    // Left/Up, index move, or focus loss.
-    property bool ghostSelected: false
-    function selectGhost() {
-        ghostSelected = true
-        // Reveal the ghost above the hint bar (it lives in contentItem space; only ever
-        // scroll DOWN to expose it — with few hosts there is nothing to scroll).
-        var hintClear = (pcHintBar.visible ? pcHintBar.height : 0) + 12
-        var target = addPcCardSlot.y + addPcCardSlot.height + hintClear - pcGrid.height
-        if (target > pcGrid.contentY) {
-            pcGrid.contentY = target
-        }
-    }
-    onCurrentIndexChanged: ghostSelected = false
-
-    // ---- Redesign chrome: per-screen header + persistent gamepad hint bar ----
-    // Live "N hosts · M online" count. QML can't bind an aggregate over model rows, so
-    // onlineRev bumps on any model change to force the count to re-compute.
-    property int onlineRev: 0
-    function onlineHostCount() {
-        onlineRev; // re-eval dependency
-        var n = 0
-        for (var i = 0; i < pcGrid.count; i++) {
-            if (computerModel.data(computerModel.index(i, 0), ComputerModel.OnlineRole))
-                n++
-        }
-        return n
-    }
-    Connections {
-        target: computerModel
-        function onDataChanged() { pcGrid.onlineRev++ }
-        function onRowsInserted() { pcGrid.onlineRev++ }
-        function onRowsRemoved() { pcGrid.onlineRev++ }
-        function onModelReset() { pcGrid.onlineRev++ }
-    }
-
-    // Redesign body section title: "Computers · N hosts · M online". The VIBEMIS wordmark +
-    // Add/Refresh/Help/Settings buttons live in the ALWAYS-PRESENT global toolbar (main.qml) — kept
-    // present at 84px so it renders under gamescope (a collapsed header black-screens on the WSI path).
-    // So this is just the body section title below the toolbar; there is no double header.
-    Item {
-        id: pcChromeHeader
-        z: 10
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        visible: true
-        height: 78
-
-        Rectangle { anchors.fill: parent; color: VbTokens.bgWindow }
-
-        Row {
-            anchors.left: parent.left
-            anchors.leftMargin: VbTokens.screenPadX
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 6
-            spacing: 14
-            Text {
-                id: sectionTitle
-                text: qsTr("Computers")
-                font.family: VbTokens.fontDisplay
-                font.weight: Font.Bold
-                font.pixelSize: VbTokens.sizeScreenTitle
-                color: VbTokens.text
-            }
-            Text {
-                anchors.baseline: sectionTitle.baseline
-                text: pcGrid.count + " " + (pcGrid.count === 1 ? qsTr("host") : qsTr("hosts")) +
-                      " · " + pcGrid.onlineHostCount() + " " + qsTr("online")
-                font.family: VbTokens.fontBody
-                font.pixelSize: 18
-                color: VbTokens.textDim
-            }
-        }
-    }
-
-    // Persistent gamepad hint bar, fixed at the bottom. Grid bottomMargin clears it.
-    VbHintBar {
-        id: pcHintBar
-        z: 10
-        anchors.bottom: parent.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        // Matches the design's hint bar exactly:
-        // Ⓐ Connect · Ⓧ Host options · Ⓨ Add computer · (right) ☰ Settings. Ⓨ is wired to the
-        // Add-PC dialog via Keys.onYPressed on the grid below; ☰/Start opens Settings.
-        hints: [
-            { glyph: "Ⓐ", label: qsTr("Connect") },
-            { glyph: "Ⓧ", label: qsTr("Host options") },
-            { glyph: "Ⓨ", label: qsTr("Add computer") }
-        ]
-        hintsRight: [ { glyph: "☰", label: qsTr("Settings") } ]
-    }
-
-    // Redesign: Ⓨ (mapped to Key_Yellow in sdlgamepadkeynavigation.cpp) opens the Add-PC dialog,
-    // matching the "Ⓨ Add computer" hint. Keyboard 'A' also adds a computer as a convenience.
-    Keys.onPressed: {
-        if (event.key === Qt.Key_Yellow) {
-            addPcDialog.open()
-            event.accepted = true
-        }
-        // CRITICAL freeze RCA: the earlier "d-pad Right/Down jumps to the ghost card"
-        // branch is GONE deliberately. Giving a non-delegate item focus inside the GridView's
-        // focus scope started a focus war with the view's own focus management (170% CPU spin,
-        // every input hijacked to Add-a-computer with a 1-host grid where currentIndex is always
-        // count-1, gamepad dead / touch-only). Gamepad path for Add-PC is the designed Y button.
-    }
+    objectName: qsTr("Hosts")
 
     // Called by the global toolbar's Refresh button (main.qml) — re-poll for hosts.
     function refreshView() {
@@ -175,7 +34,7 @@ CenteredGridView {
         // Don't show any highlighted item until interacting with them.
         // We do this here instead of onActivated to avoid losing the user's
         // selection when backing out of a different page of the app.
-        currentIndex = -1
+        pcGrid.currentIndex = -1
     }
 
     // Note: Any initialization done here that is critical for streaming must
@@ -186,16 +45,16 @@ CenteredGridView {
         ComputerManager.computerAddCompleted.connect(addComplete)
 
         // Highlight the first item if a gamepad is connected
-        if (currentIndex == -1 && SdlGamepadKeyNavigation.getConnectedGamepads() > 0) {
-            currentIndex = 0
+        if (pcGrid.currentIndex == -1 && SdlGamepadKeyNavigation.getConnectedGamepads() > 0) {
+            pcGrid.currentIndex = 0
         }
 
-        // Give the GRID active focus on entry so d-pad / arrow keys drive the host cards
+        // Give the row active focus on entry so d-pad / arrow keys drive the host tiles
         // immediately. Without this, active focus can land on a header toolbar button (the
-        // Settings gear), and arrow/d-pad keys never reach the grid — observed as "focus stuck
+        // Settings gear), and arrow/d-pad keys never reach the tiles — observed as "focus stuck
         // on the gear, DOWN doesn't move to the grid" (headless gamescope, where StackView's
         // implicit focus hand-off to the current item doesn't win over the header buttons).
-        forceActiveFocus()
+        pcGrid.forceActiveFocus()
     }
 
     StackView.onDeactivating: {
@@ -205,7 +64,7 @@ CenteredGridView {
     function pairingComplete(error)
     {
         console.log("PcView.pairingComplete called with error:", error)
-        
+
         // Close all pairing dialogs
         pairDialog.close()
         otpPairDialog.close()
@@ -219,17 +78,17 @@ CenteredGridView {
             errorDialog.open()
         } else {
             console.log("PcView: Pairing successful, attempting navigation")
-            
+
             // Successful pairing - navigate to AppView like Android does
             // Find the computer that was just paired (should now be paired)
             // Use OTP dialog's computer index if available, otherwise find first paired computer
             var targetIndex = otpPairDialog.computerIndex >= 0 ? otpPairDialog.computerIndex : -1
-            
+
             console.log("PcView: Target index for navigation:", targetIndex)
-            
+
             if (targetIndex >= 0) {
                 console.log("PcView: Creating AppView for computer index:", targetIndex)
-                
+
                 // Navigate to the AppView for the newly paired computer
                 var component = Qt.createComponent("AppView.qml")
                 var midx = computerModel.index(targetIndex, 0)
@@ -243,7 +102,7 @@ CenteredGridView {
                     "hostTransport": computerModel.data(midx, ComputerModel.TransportRole) || ""
                 })
                 stackView.push(appView)
-                
+
                 console.log("PcView: Navigation completed")
             } else {
                 console.log("PcView: No valid target index, cannot navigate")
@@ -276,423 +135,590 @@ CenteredGridView {
         return model
     }
 
-    Row {
-        anchors.centerIn: parent
-        spacing: 5
-        visible: pcGrid.count === 0
+    // ---- Hints, bottom right. Max three: the primary verb follows the focused tile. ----
+    VbHintBar {
+        id: pcHintBar
+        z: 10
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        // The hint row is centred in footerH; this puts the glyphs' bottom edge on safeBottom.
+        anchors.bottomMargin: Math.max(0, VbTokens.safeBottom - (VbTokens.footerH - VbTokens.glyphSize) / 2)
 
-        BusyIndicator {
-            id: searchSpinner
-            visible: StreamingPreferences.enableMdns
-        }
-
-        Label {
-            height: searchSpinner.height
-            elide: Label.ElideRight
-            text: StreamingPreferences.enableMdns ? qsTr("Searching for compatible hosts on your local network...")
-                                                  : qsTr("Automatic PC discovery is disabled. Add your PC manually.")
-            font.pointSize: 20
-            verticalAlignment: Text.AlignVCenter
-            wrapMode: Text.Wrap
+        readonly property Item cur: pcGrid.currentItem
+        readonly property bool onHost: !pcGrid.ghostShown && cur !== null
+        hints: {
+            var h = []
+            var primary = qsTr("Open")
+            if (pcGrid.ghostShown) primary = qsTr("Add host")
+            else if (onHost && !cur.hostOnline) primary = qsTr("Options")
+            else if (onHost && !cur.hostPaired) primary = qsTr("Pair")
+            h.push({ btn: "south", label: primary, action: function() { pcGrid.activateCurrent() } })
+            // X (Key_Menu) opens the host options sheet. Offline hosts already open it with A.
+            if (onHost && cur.hostOnline) {
+                h.push({ btn: "west", label: qsTr("Options"), action: function() { pcGrid.openOptions() } })
+            }
+            h.push({ btn: "menu", label: qsTr("Settings"),
+                     action: function() { window.navigateTo("qrc:/gui/SettingsView.qml", "SettingsView") } })
+            return h
         }
     }
 
-    model: computerModel
+    // ---- Title + row, centred in the space above the hints ----
+    Item {
+        id: body
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: pcHintBar.visible ? pcHintBar.top : parent.bottom
+        anchors.bottomMargin: pcHintBar.visible ? 0 : VbTokens.safeBottom
 
-    delegate: NavigableItemDelegate {
-        id: pcDelegate
-        width: 430; height: 242;
-        grid: pcGrid
+        Column {
+            id: block
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: VbTokens.px(36)
 
-        // The Material style paints an always-visible
-        // SQUARE-cornered surface behind every ItemDelegate — visible as a grey box
-        // poking past the rounded card corners. The card supplies all visuals.
-        background: null
+            Text {
+                x: VbTokens.safeX
+                width: parent.width - 2 * VbTokens.safeX
+                text: qsTr("Hosts")
+                color: VbTokens.ink
+                font.family: VbTokens.fontTitle
+                font.weight: Font.Bold
+                font.capitalization: Font.AllUppercase
+                font.pixelSize: VbTokens.typeScreen
+                font.letterSpacing: VbTokens.tight(VbTokens.typeScreen)
+                lineHeight: 0.92
+                elide: Text.ElideRight
+            }
 
-        property alias pcContextMenu : pcContextMenuLoader.item
+            // Searching / empty state: one short line.
+            Row {
+                x: VbTokens.safeX
+                visible: pcGrid.count === 0
+                spacing: VbTokens.px(12)
 
-        // Instance-level nav overrides (these replace NavigableItemDelegate's
-        // handlers) route the "can't move further" edge to the ghost card as a pure
-        // SELECTION (pcGrid.ghostSelected) — focus and currentIndex never leave this
-        // delegate, so the focus-war freeze class is impossible by construction.
-        Keys.onRightPressed: {
-            if (index === pcGrid.count - 1 && !pcGrid.ghostSelected) {
-                pcGrid.selectGhost()
-            }
-            else if (!pcGrid.ghostSelected) {
-                grid.moveCurrentIndexRight()
-            }
-        }
-        Keys.onDownPressed: {
-            var cols = Math.max(1, Math.floor(pcGrid.itemsPerRow))
-            if (!pcGrid.ghostSelected &&
-                    Math.floor(index / cols) === Math.floor((pcGrid.count - 1) / cols)) {
-                // On the last delegate row: Down selects the ghost (it sits in the trailing
-                // cell or starts the next virtual row — either way it is "below/after").
-                pcGrid.selectGhost()
-            }
-            else if (!pcGrid.ghostSelected) {
-                grid.moveCurrentIndexDown()
-            }
-        }
-        Keys.onLeftPressed: {
-            if (pcGrid.ghostSelected) {
-                pcGrid.ghostSelected = false
-            }
-            else {
-                grid.moveCurrentIndexLeft()
-            }
-        }
-        Keys.onUpPressed: {
-            if (pcGrid.ghostSelected) {
-                pcGrid.ghostSelected = false
-            }
-            else {
-                grid.moveCurrentIndexUp()
-
-                // Launch blocker, on-device-validated RCA: at the top of the grid,
-                // hop focus to the toolbar. The upstream one-liner
-                // `nextItemInFocusChain(false).forceActiveFocus()` is structurally broken in
-                // the redesign nesting — the delegate's chain-previous is the GRID itself
-                // (its ancestor FocusScope), and focusing an ancestor just re-descends into
-                // this same delegate (observed: focus never left the card). Walk the chain
-                // PAST ancestors to the first real outside item (the toolbar buttons).
-                if (grid.currentItem === pcDelegate) {
-                    var prev = pcDelegate.nextItemInFocusChain(false)
-                    var guard = 0
-                    while (prev && guard++ < 8) {
-                        var isAncestor = false
-                        for (var p = pcDelegate.parent; p; p = p.parent) {
-                            if (p === prev) { isAncestor = true; break }
-                        }
-                        if (!isAncestor) {
-                            break
-                        }
-                        prev = prev.nextItemInFocusChain(false)
-                    }
-                    if (prev) {
-                        prev.forceActiveFocus(Qt.TabFocus)
+                Rectangle {
+                    id: searchDot
+                    visible: StreamingPreferences.enableMdns
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: VbTokens.px(12)
+                    height: width
+                    radius: width / 2
+                    color: VbTokens.ink3
+                    SequentialAnimation on opacity {
+                        running: searchDot.visible && pcGrid.count === 0 && !VbTokens.reduceMotion
+                        loops: Animation.Infinite
+                        NumberAnimation { from: 1; to: 0.35; duration: VbTokens.onlinePulseMs / 2; easing.type: Easing.InOutSine }
+                        NumberAnimation { from: 0.35; to: 1; duration: VbTokens.onlinePulseMs / 2; easing.type: Easing.InOutSine }
                     }
                 }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: StreamingPreferences.enableMdns ? qsTr("Looking for hosts on your network")
+                                                          : qsTr("Add your host by its address")
+                    color: VbTokens.ink2
+                    font.family: VbTokens.fontText
+                    font.pixelSize: VbTokens.typeMeta
+                }
             }
-        }
-        // The manual clicked() calls are REQUIRED (ItemDelegate has no
-        // native Return/Enter activation — removing these bricked A on-device in
-        // 0.2.0-alpha.001). The double-push symptom is fixed by the stackView.busy guard in
-        // onClicked below, which turns any duplicate activation into a no-op.
-        Keys.onReturnPressed: {
-            if (pcGrid.ghostSelected) {
-                addPcDialog.open()
-            }
-            else {
-                clicked()
-            }
-        }
-        Keys.onEnterPressed: {
-            if (pcGrid.ghostSelected) {
-                addPcDialog.open()
-            }
-            else {
-                clicked()
-            }
-        }
 
-        // Redesign: the rich host card. Model roles feed the pure-visual
-        // VbHostCard; the pairing/wake/menu wiring below is unchanged. The CS_UNKNOWN state is shown by
-        // the card's own neutral "CHECKING" pill (no separate teal spinner).
-        VbHostCard {
-            id: hostCard
-            anchors.fill: parent
-            hostName: model.name
-            online: model.online
-            paired: model.paired
-            statusUnknown: model.statusUnknown
-            // Exactly ONE selection ring at a time — the card yields its ring
-            // while the ghost is d-pad-selected (focus stays here invisibly).
-            focused: highlighted && !pcGrid.ghostSelected
-            // Access line: paired hosts show their permission summary (Apollo grants "Full access" to
-            // the first client, view/input-only to later ones); unpaired hosts prompt to pair.
-            accessText: model.paired
-                        ? (model.permissionSummary && model.permissionSummary !== ""
-                           ? qsTr("Paired · ") + model.permissionSummary
-                           : qsTr("Paired"))
-                        : (model.online ? qsTr("Tap to pair") : "")
-            hostBadge: model.hostType
-            badgeAccent: model.hostType !== "SUNSHINE"
-            // Online → "4 ms · LAN" (latency + transport); offline → "Last seen …".
-            metaText: model.online
-                      ? (model.latencyText !== "" ? model.latencyText + " · " + model.transport : model.transport)
-                      : (model.lastSeenText !== "" ? qsTr("Last seen ") + model.lastSeenText : "")
-        }
+            // Room above and below the row for the focus ring and lift (the view does not clip).
+            Item {
+                width: parent.width
+                height: VbTokens.tileH + 2 * VbTokens.px(12)
 
-        Loader {
-            id: pcContextMenuLoader
-            asynchronous: true
-            // Redesign: the old right-click NavigableMenu is now a right-side action sheet
-            // (VbHostSheet). Same actions + visibility rules, presented gamepad-first.
-            sourceComponent: VbHostSheet {
-                id: pcContextMenu
-                initiator: pcContextMenuLoader.parent
-                hostName: model.name
-                online: model.online
-                apolloHost: model.hostType !== "SUNSHINE"
-                hostBadge: model.hostType
-                subtitleLine: model.permissionSummary + (model.transport ? " · " + model.transport : "")
-                actions: [
-                    {
-                        label: qsTr("View all apps"), icon: "apps",
-                        visible: model.online && model.paired,
-                        trigger: function() {
-                            var component = Qt.createComponent("AppView.qml")
-                            var appView = component.createObject(stackView, {"computerIndex": index, "objectName": model.name, "showHiddenGames": true, "hostOnline": model.online, "hostType": model.hostType, "hostTransport": model.transport})
-                            stackView.push(appView)
+                GridView {
+                    id: pcGrid
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: VbTokens.tileH
+                    focus: true
+                    activeFocusOnTab: true
+
+                    model: computerModel
+                    flow: GridView.FlowTopToBottom
+                    cellWidth: VbTokens.tileW + VbTokens.gapTile
+                    cellHeight: VbTokens.tileH
+                    leftMargin: VbTokens.safeX
+                    rightMargin: VbTokens.safeX
+                    boundsBehavior: Flickable.StopAtBounds
+                    cacheBuffer: VbTokens.tileW * 2
+
+                    // Keep the focused tile inside the safe area with an animated move: the view
+                    // follows an invisible highlight that glides between cells.
+                    highlight: Item { width: pcGrid.cellWidth; height: pcGrid.cellHeight }
+                    highlightFollowsCurrentItem: true
+                    highlightMoveDuration: VbTokens.motionPush
+                    highlightRangeMode: GridView.ApplyRange
+                    preferredHighlightBegin: VbTokens.safeX
+                    preferredHighlightEnd: width - VbTokens.safeX + VbTokens.gapTile
+
+                    // Freeze repro hardening: when focus enters the row from the global toolbar
+                    // (press Down from a header button), land on a REAL host delegate so the d-pad
+                    // drives the tiles immediately. With currentIndex still -1 the view had no
+                    // current item to move from.
+                    //
+                    // The ghost-selection reset lives here too (QML forbids a second
+                    // onActiveFocusChanged — a duplicate handler fails the WHOLE component at
+                    // runtime, which shipped one beta as a blank home page): losing focus also
+                    // clears the ghost d-pad selection.
+                    onActiveFocusChanged: {
+                        if (activeFocus && currentIndex === -1 && count > 0) {
+                            currentIndex = 0
                         }
-                    },
-                    {
-                        label: qsTr("Wake PC"), icon: "wake",
-                        visible: !model.online && model.wakeable,
-                        trigger: function() { computerModel.wakeComputer(index) }
-                    },
-                    {
-                        label: qsTr("Pair"), icon: "pair",
-                        visible: model.online && !model.paired,
-                        trigger: function() {
-                            // Use standard pairing for GeForce Experience
-                            var pin = computerModel.generatePinString()
-                            computerModel.pairComputer(index, pin)
-                            pairDialog.pin = pin
-                            pairDialog.open()
+                        if (!activeFocus) {
+                            ghostSelected = false
                         }
-                    },
-                    {
-                        label: qsTr("Pair using OTP"), icon: "pair",
-                        visible: model.online && !model.paired && model.isApolloServer,
-                        trigger: function() {
-                            // Pairing starts in otpPairDialog.onOpened
-                            otpPairDialog.computerIndex = index
-                            otpPairDialog.open()
+                    }
+
+                    // D-pad selection state for the "Add host" tile — WITHOUT focus. The freeze RCA
+                    // forbids focusing a non-delegate inside the view's focus scope, so the view
+                    // keeps activeFocus + currentIndex and the tile merely PAINTS selected; A/Return
+                    // on the current delegate opens Add host while this is set. Cleared by any
+                    // Left, index move, or focus loss.
+                    property bool ghostSelected: false
+                    // With no hosts at all there is no delegate to hold focus: the Add host tile
+                    // reads as focused while the row has focus, and A opens it (handled below).
+                    readonly property bool ghostShown: ghostSelected || (count === 0 && activeFocus)
+                    onCurrentIndexChanged: ghostSelected = false
+
+                    function selectGhost() {
+                        ghostSelected = true
+                        revealFooter()
+                    }
+
+                    // Scroll the Add host tile fully into the safe area (only ever forward).
+                    function revealFooter() {
+                        if (!footerItem) return
+                        var maxX = originX + contentWidth + rightMargin - width
+                        var target = Math.min(maxX, footerItem.x + footerItem.width + VbTokens.safeX - width)
+                        if (target > contentX) {
+                            revealAnim.to = target
+                            revealAnim.restart()
                         }
-                    },
-                    {
-                        label: qsTr("Test network"), icon: "network",
-                        visible: true,
-                        trigger: function() {
-                            computerModel.testConnectionForComputer(index)
-                            testConnectionDialog.open()
+                    }
+                    NumberAnimation {
+                        id: revealAnim
+                        target: pcGrid
+                        property: "contentX"
+                        duration: VbTokens.motionPush
+                        easing.type: VbTokens.easeOutStrong
+                    }
+
+                    // A / Return on the focused tile (also the hint bar's primary action).
+                    function activateCurrent() {
+                        if (ghostShown) {
+                            addPcDialog.open()
                         }
-                    },
-                    {
-                        label: qsTr("Rename"), icon: "rename",
-                        visible: true,
-                        trigger: function() {
-                            renamePcDialog.pcIndex = index
-                            renamePcDialog.originalName = model.name
-                            renamePcDialog.open()
+                        else if (currentItem) {
+                            currentItem.clicked()
                         }
-                    },
-                    {
-                        label: qsTr("View details & permissions"), icon: "details",
-                        visible: true,
-                        trigger: function() {
-                            showPcDetailsDialog.pcDetails = model.details
-                            showPcDetailsDialog.open()
+                    }
+                    function openOptions() {
+                        if (!ghostShown && currentItem && currentItem.pcContextMenu) {
+                            currentItem.pcContextMenu.open()
                         }
-                    },
-                    {
-                        label: qsTr("Delete PC"), icon: "delete", danger: true,
-                        visible: true,
-                        trigger: function() {
+                    }
+
+                    // Y (mapped to Key_Yellow in sdlgamepadkeynavigation.cpp; Y on a keyboard)
+                    // opens Add host from anywhere on the row. With no hosts, A / Return opens it too.
+                    Keys.onPressed: (event) => {
+                        if (event.key === Qt.Key_Yellow) {
+                            addPcDialog.open()
+                            event.accepted = true
+                        }
+                        else if (count === 0 && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
+                            addPcDialog.open()
+                            event.accepted = true
+                        }
+                        // CRITICAL freeze RCA: there is deliberately no branch that gives the Add host
+                        // tile focus. Giving a non-delegate item focus inside the view's focus scope
+                        // started a focus war with the view's own focus management (170% CPU spin,
+                        // every input hijacked, gamepad dead / touch-only).
+                    }
+
+                    // Ctrl+N / the platform "New" shortcut, previously on the header's Add PC button.
+                    Shortcut {
+                        sequence: StandardKey.New
+                        enabled: pcView.StackView.status === StackView.Active
+                        onActivated: addPcDialog.open()
+                    }
+
+                    delegate: NavigableItemDelegate {
+                        id: pcDelegate
+                        width: VbTokens.tileW
+                        height: VbTokens.tileH
+                        grid: pcGrid
+                        z: highlighted ? 2 : 1
+
+                        // The Material style paints an always-visible SQUARE-cornered surface
+                        // behind every ItemDelegate. The tile supplies all visuals.
+                        background: null
+
+                        property alias pcContextMenu : pcContextMenuLoader.item
+                        // Read by the hint bar to name the primary action truthfully.
+                        readonly property bool hostOnline: model.online
+                        readonly property bool hostPaired: model.paired
+
+                        // Single row: Left / Right walk the tiles, Right past the last one selects
+                        // the Add host tile as a pure SELECTION (pcGrid.ghostSelected) — focus and
+                        // currentIndex never leave this delegate, so the focus-war freeze class is
+                        // impossible by construction. Down does nothing; Up goes to the header.
+                        Keys.onRightPressed: {
+                            if (pcGrid.ghostSelected) {
+                                return
+                            }
+                            if (index === pcGrid.count - 1) {
+                                pcGrid.selectGhost()
+                            }
+                            else {
+                                pcGrid.currentIndex = index + 1
+                            }
+                        }
+                        Keys.onLeftPressed: {
+                            if (pcGrid.ghostSelected) {
+                                pcGrid.ghostSelected = false
+                            }
+                            else if (index > 0) {
+                                pcGrid.currentIndex = index - 1
+                            }
+                        }
+                        Keys.onDownPressed: {
+                            // Nothing below the row (the hints are not focusable).
+                        }
+                        Keys.onUpPressed: {
+                            if (pcGrid.ghostSelected) {
+                                pcGrid.ghostSelected = false
+                            }
+                            // Launch blocker, on-device-validated RCA: hop focus to the toolbar.
+                            // The upstream one-liner `nextItemInFocusChain(false).forceActiveFocus()`
+                            // is structurally broken in this nesting — the delegate's chain-previous
+                            // is the view itself (its ancestor FocusScope), and focusing an ancestor
+                            // just re-descends into this same delegate (observed: focus never left
+                            // the tile). Walk the chain PAST ancestors to the first real outside item
+                            // (the toolbar buttons).
+                            var prev = pcDelegate.nextItemInFocusChain(false)
+                            var guard = 0
+                            while (prev && guard++ < 8) {
+                                var isAncestor = false
+                                for (var p = pcDelegate.parent; p; p = p.parent) {
+                                    if (p === prev) { isAncestor = true; break }
+                                }
+                                if (!isAncestor) {
+                                    break
+                                }
+                                prev = prev.nextItemInFocusChain(false)
+                            }
+                            if (prev) {
+                                prev.forceActiveFocus(Qt.TabFocus)
+                            }
+                        }
+                        // The manual clicked() calls are REQUIRED (ItemDelegate has no
+                        // native Return/Enter activation — removing these bricked A on-device in
+                        // 0.2.0-alpha.001). The double-push symptom is fixed by the stackView.busy
+                        // guard in onClicked below, which turns any duplicate activation into a no-op.
+                        Keys.onReturnPressed: {
+                            if (pcGrid.ghostSelected) {
+                                addPcDialog.open()
+                            }
+                            else {
+                                clicked()
+                            }
+                        }
+                        Keys.onEnterPressed: {
+                            if (pcGrid.ghostSelected) {
+                                addPcDialog.open()
+                            }
+                            else {
+                                clicked()
+                            }
+                        }
+
+                        VbHostCard {
+                            id: hostCard
+                            anchors.fill: parent
+                            hostName: model.name
+                            online: model.online
+                            paired: model.paired
+                            statusUnknown: model.statusUnknown
+                            busy: model.busy
+                            // Exactly ONE selection at a time — the tile yields its focus look
+                            // while the Add host tile is d-pad-selected (focus stays here invisibly).
+                            focused: highlighted && !pcGrid.ghostSelected
+                            // Not drawn on the tile; kept for the card API.
+                            accessText: model.paired
+                                        ? (model.permissionSummary && model.permissionSummary !== ""
+                                           ? qsTr("Paired · ") + model.permissionSummary
+                                           : qsTr("Paired"))
+                                        : (model.online ? qsTr("Tap to pair") : "")
+                            hostBadge: model.hostType
+                            badgeAccent: model.hostType !== "SUNSHINE"
+                            metaText: model.online
+                                      ? (model.latencyText !== "" ? model.latencyText + " · " + model.transport : model.transport)
+                                      : (model.lastSeenText !== "" ? qsTr("Last seen ") + model.lastSeenText : "")
+                        }
+
+                        Loader {
+                            id: pcContextMenuLoader
+                            asynchronous: true
+                            // The host options sheet (VbHostSheet), presented gamepad-first.
+                            sourceComponent: VbHostSheet {
+                                id: pcContextMenu
+                                initiator: pcContextMenuLoader.parent
+                                hostName: model.name
+                                online: model.online
+                                apolloHost: model.hostType !== "SUNSHINE"
+                                hostBadge: model.hostType
+                                subtitleLine: model.permissionSummary + (model.transport ? " · " + model.transport : "")
+                                actions: [
+                                    {
+                                        label: qsTr("View all apps"), icon: "apps",
+                                        visible: model.online && model.paired,
+                                        trigger: function() {
+                                            var component = Qt.createComponent("AppView.qml")
+                                            var appView = component.createObject(stackView, {"computerIndex": index, "objectName": model.name, "showHiddenGames": true, "hostOnline": model.online, "hostType": model.hostType, "hostTransport": model.transport})
+                                            stackView.push(appView)
+                                        }
+                                    },
+                                    {
+                                        label: qsTr("Wake PC"), icon: "wake",
+                                        visible: !model.online && model.wakeable,
+                                        trigger: function() { computerModel.wakeComputer(index) }
+                                    },
+                                    {
+                                        label: qsTr("Pair"), icon: "pair",
+                                        visible: model.online && !model.paired,
+                                        trigger: function() {
+                                            // Use standard pairing for GeForce Experience
+                                            var pin = computerModel.generatePinString()
+                                            computerModel.pairComputer(index, pin)
+                                            pairDialog.pin = pin
+                                            pairDialog.open()
+                                        }
+                                    },
+                                    {
+                                        label: qsTr("Pair using OTP"), icon: "pair",
+                                        visible: model.online && !model.paired && model.isApolloServer,
+                                        trigger: function() {
+                                            // Pairing starts in otpPairDialog.onOpened
+                                            otpPairDialog.computerIndex = index
+                                            otpPairDialog.open()
+                                        }
+                                    },
+                                    {
+                                        label: qsTr("Test network"), icon: "network",
+                                        visible: true,
+                                        trigger: function() {
+                                            computerModel.testConnectionForComputer(index)
+                                            testConnectionDialog.open()
+                                        }
+                                    },
+                                    {
+                                        label: qsTr("Rename"), icon: "rename",
+                                        visible: true,
+                                        trigger: function() {
+                                            renamePcDialog.pcIndex = index
+                                            renamePcDialog.originalName = model.name
+                                            renamePcDialog.open()
+                                        }
+                                    },
+                                    {
+                                        label: qsTr("View details & permissions"), icon: "details",
+                                        visible: true,
+                                        trigger: function() {
+                                            showPcDetailsDialog.pcDetails = model.details
+                                            showPcDetailsDialog.open()
+                                        }
+                                    },
+                                    {
+                                        label: qsTr("Delete PC"), icon: "delete", danger: true,
+                                        visible: true,
+                                        trigger: function() {
+                                            deletePcDialog.pcIndex = index
+                                            deletePcDialog.pcName = model.name
+                                            deletePcDialog.open()
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+
+                        onClicked: {
+                            // Idempotent activation — if the stack is already mid-push
+                            // (a duplicate clicked() from the same A press, or a double-tap), drop it.
+                            // THIS is the actual double-Back fix: one activation, one AppView, one Back.
+                            if (stackView.busy) {
+                                return
+                            }
+                            // While the Add host tile is selected, the Keys handler above owns
+                            // activation (it opened the dialog on key press) — swallow any click that
+                            // still reaches the delegate so it can't ALSO activate the tile underneath.
+                            // A stray tap while ghost-selected just clears the selection (self-healing).
+                            if (pcGrid.ghostSelected) {
+                                pcGrid.ghostSelected = false
+                                return
+                            }
+                            if (model.online) {
+                                if (!model.serverSupported) {
+                                    errorDialog.text = qsTr("The version of GeForce Experience on %1 is not supported by this build of Moonlight. You must update Moonlight to stream from %1.").arg(model.name)
+                                    errorDialog.helpText = ""
+                                    errorDialog.open()
+                                }
+                                else if (model.paired) {
+                                    // go to game view
+                                    var component = Qt.createComponent("AppView.qml")
+                                    var appView = component.createObject(stackView, {"computerIndex": index, "objectName": model.name, "hostOnline": model.online, "hostType": model.hostType, "hostTransport": model.transport})
+                                    stackView.push(appView)
+                                }
+                                else {
+                                    // OTP pairing for any non-GFE server (Vibepollo / Apollo / Sunshine).
+                                    // The dialog generates the PIN, starts the handshake immediately
+                                    // (via onOpened), then shows the PIN and instructions.
+                                    if (model.isApolloServer) {
+                                        otpPairDialog.computerIndex = index
+                                        otpPairDialog.open()
+                                        // pairing is started inside otpPairDialog.onOpened
+                                    } else {
+                                        // Default to standard PIN pairing on click
+                                        var pin = computerModel.generatePinString()
+
+                                        // Kick off pairing in the background
+                                        computerModel.pairComputer(index, pin)
+
+                                        // Display the pairing dialog
+                                        pairDialog.pin = pin
+                                        pairDialog.open()
+                                    }
+                                }
+                            } else if (!model.online) {
+                                // Using open() here because it may be activated by keyboard
+                                pcContextMenu.open()
+                            }
+                        }
+
+                        onPressAndHold: {
+                            // The host options sheet slides in from the right edge
+                            // (not positioned under the cursor like the old context menu).
+                            pcContextMenu.open()
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            acceptedButtons: Qt.RightButton;
+                            onClicked: {
+                                parent.pressAndHold()
+                            }
+                        }
+
+                        Keys.onMenuPressed: {
+                            // We must use open() here so the menu is positioned on
+                            // the ItemDelegate and not where the mouse cursor is
+                            pcContextMenu.open()
+                        }
+
+                        Keys.onDeletePressed: {
                             deletePcDialog.pcIndex = index
                             deletePcDialog.pcName = model.name
                             deletePcDialog.open()
                         }
                     }
-                ]
-            }
-        }
 
-        onClicked: {
-            // Idempotent activation — if the stack is already mid-push
-            // (a duplicate clicked() from the same A press, or a double-tap), drop it.
-            // THIS is the actual double-Back fix: one activation, one AppView, one Back.
-            if (stackView.busy) {
-                return
-            }
-            // While the ghost Add-PC card is selected, the Keys handler above owns
-            // activation (it opened the dialog on key press) — swallow any click that still
-            // reaches the delegate so it can't ALSO activate the card underneath. A stray
-            // tap while ghost-selected just clears the selection (self-healing).
-            if (pcGrid.ghostSelected) {
-                pcGrid.ghostSelected = false
-                return
-            }
-            if (model.online) {
-                if (!model.serverSupported) {
-                    errorDialog.text = qsTr("The version of GeForce Experience on %1 is not supported by this build of Moonlight. You must update Moonlight to stream from %1.").arg(model.name)
-                    errorDialog.helpText = ""
-                    errorDialog.open()
-                }
-                else if (model.paired) {
-                    // go to game view
-                    var component = Qt.createComponent("AppView.qml")
-                    var appView = component.createObject(stackView, {"computerIndex": index, "objectName": model.name, "hostOnline": model.online, "hostType": model.hostType, "hostTransport": model.transport})
-                    stackView.push(appView)
-                }
-                else {
-                    // OTP pairing for any non-GFE server (Vibepollo / Apollo / Sunshine).
-                    // The dialog generates the PIN, starts the handshake immediately
-                    // (via onOpened), then shows the PIN and instructions.
-                    if (model.isApolloServer) {
-                        otpPairDialog.computerIndex = index
-                        otpPairDialog.open()
-                        // pairing is started inside otpPairDialog.onOpened
-                    } else {
-                        // Default to standard PIN pairing on click
-                        var pin = computerModel.generatePinString()
+                    // "Add host" tile, right after the last host. A GridView footer fits here: with
+                    // a single row every column is full, so the footer sits inline as the next tile
+                    // and counts in contentWidth (always reachable by scrolling). Never focusable —
+                    // see ghostSelected above.
+                    footer: Item {
+                        id: addTile
+                        readonly property bool selected: pcGrid.ghostShown
+                        width: VbTokens.px(240)
+                        height: VbTokens.tileH
 
-                        // Kick off pairing in the background
-                        computerModel.pairComputer(index, pin)
+                        Item {
+                            id: addFace
+                            anchors.fill: parent
+                            scale: addTile.selected ? VbTokens.focusLift : 1.0
+                            Behavior on scale { NumberAnimation { duration: VbTokens.motionFocus; easing.type: VbTokens.easeOut } }
 
-                        // Display the pairing dialog
-                        pairDialog.pin = pin
-                        pairDialog.open()
+                            readonly property color fg: addTile.selected ? VbTokens.focusInk
+                                                       : (addMouse.containsMouse ? VbTokens.ink : VbTokens.ink2)
+
+                            // Focus ring, outside a gap.
+                            Rectangle {
+                                readonly property int out: VbTokens.focusRingGap + VbTokens.focusRingWidth
+                                anchors.fill: parent
+                                anchors.margins: -out
+                                radius: VbTokens.radiusTile + out
+                                color: "transparent"
+                                border.width: VbTokens.focusRingWidth
+                                border.color: VbTokens.focusBg
+                                antialiasing: true
+                                opacity: addTile.selected ? 1 : 0
+                                visible: opacity > 0
+                                Behavior on opacity { NumberAnimation { duration: VbTokens.motionFocus; easing.type: VbTokens.easeOut } }
+                            }
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: VbTokens.radiusTile
+                                antialiasing: true
+                                color: addTile.selected ? VbTokens.focusBg
+                                     : (addMouse.containsMouse ? VbTokens.surface : "transparent")
+                                border.width: addTile.selected ? 0 : Math.max(1, VbTokens.px(2))
+                                border.color: VbTokens.line
+                                Behavior on color { ColorAnimation { duration: VbTokens.motionFocus; easing.type: VbTokens.easeOut } }
+                            }
+
+                            Column {
+                                anchors.centerIn: parent
+                                spacing: VbTokens.px(18)
+
+                                Item {
+                                    id: plusIcon
+                                    readonly property int size: VbTokens.px(56)
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: size
+                                    height: size
+                                    Shape {
+                                        width: 48
+                                        height: 48
+                                        scale: plusIcon.size / 48
+                                        transformOrigin: Item.TopLeft
+                                        preferredRendererType: Shape.CurveRenderer
+                                        ShapePath {
+                                            strokeColor: addFace.fg
+                                            strokeWidth: 2.6
+                                            fillColor: "transparent"
+                                            capStyle: ShapePath.RoundCap
+                                            PathSvg { path: "M24 12v24 M12 24h24" }
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: qsTr("Add host")
+                                    color: addFace.fg
+                                    font.family: VbTokens.fontText
+                                    font.pixelSize: VbTokens.typeMeta
+                                }
+                            }
+                        }
+
+                        MouseArea {
+                            id: addMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: addPcDialog.open()
+                        }
                     }
                 }
-            } else if (!model.online) {
-                // Using open() here because it may be activated by keyboard
-                pcContextMenu.open()
             }
         }
-
-        onPressAndHold: {
-            // Redesign: the host-options sheet always slides in from the right edge
-            // (not positioned under the cursor like the old context menu).
-            pcContextMenu.open()
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.RightButton;
-            onClicked: {
-                parent.pressAndHold()
-            }
-        }
-
-        Keys.onMenuPressed: {
-            // We must use open() here so the menu is positioned on
-            // the ItemDelegate and not where the mouse cursor is
-            pcContextMenu.open()
-        }
-
-        Keys.onDeletePressed: {
-            deletePcDialog.pcIndex = index
-            deletePcDialog.pcName = model.name
-            deletePcDialog.open()
-        }
-    }
-
-    // Redesign: "Add a computer" ghost card (3rd card slot).
-    // NOTE on approach: GridView.footer was tried first but doesn't fit here — Qt always positions the
-    // footer at lastPosition() (the last row's y plus one full row height), i.e. it starts a brand-new
-    // row even when the last row still has empty cell slots, so it can never sit inline as "the next
-    // card" the way the design shows. Instead this Item is parented straight into the grid's own
-    // contentItem and manually placed at the "next" cell slot (index === pcGrid.count), using the same
-    // col/row × cellWidth/cellHeight math GridView uses internally for its delegates. That makes it
-    // render as a real trailing grid cell — inline right after the last host card, top-left aligned
-    // within its 462×274 cell exactly like the delegate (430×242, same 32px gap) — and it scrolls with
-    // the grid content automatically since it lives in contentItem's coordinate space.
-    Item {
-        id: addPcCardSlot
-        parent: pcGrid.contentItem
-        property int columns: Math.max(1, pcGrid.itemsPerRow)
-        // Hover highlight + d-pad selection. This item stays
-        // deliberately NON-FOCUSABLE — giving a non-delegate item focus inside the GridView's
-        // focus scope caused a focus war with the view (CPU spin, every input hijacked,
-        // gamepad dead). The d-pad path is a grid-owned SELECTION state instead: the ghost
-        // paints selected (accent dashed stroke) while focus never leaves the delegates.
-        // Ⓨ remains the shortcut; mouse/touch hover + click unchanged.
-        property bool selected: pcGrid.ghostSelected
-        property bool highlighted: addPcMouseArea.containsMouse || selected
-        onSelectedChanged: addPcDashedBorder.requestPaint()
-        x: (pcGrid.count % columns) * pcGrid.cellWidth
-        y: Math.floor(pcGrid.count / columns) * pcGrid.cellHeight
-        width: 430
-        height: 242
-        z: 2
-
-        // Hover fill behind the dashed border (token-consistent with VbCard's focused fill).
-        Rectangle {
-            anchors.fill: parent
-            radius: 20
-            color: addPcCardSlot.highlighted ? VbTokens.bgElev : "transparent"
-            Behavior on color { ColorAnimation { duration: 120 } }
-        }
-
-        Canvas {
-            id: addPcDashedBorder
-            anchors.fill: parent
-            antialiasing: true
-            onPaint: {
-                var ctx = getContext("2d")
-                ctx.reset()
-                // Accent stroke while d-pad-selected, white-ish on hover, faint idle.
-                ctx.strokeStyle = addPcCardSlot.selected ? String(VbTokens.accent)
-                                : (addPcCardSlot.highlighted ? Qt.rgba(1, 1, 1, 0.30) : Qt.rgba(1, 1, 1, 0.14))
-                ctx.lineWidth = addPcCardSlot.selected ? 3 : 2
-                ctx.setLineDash([6, 6])
-                var r = 20, w = width, h = height
-                ctx.beginPath()
-                ctx.moveTo(r, 1)
-                ctx.arcTo(w - 1, 1, w - 1, h - 1, r)
-                ctx.arcTo(w - 1, h - 1, 1, h - 1, r)
-                ctx.arcTo(1, h - 1, 1, 1, r)
-                ctx.arcTo(1, 1, w - 1, 1, r)
-                ctx.closePath()
-                ctx.stroke()
-            }
-        }
-
-        ColumnLayout {
-            anchors.centerIn: parent
-            spacing: 16
-
-            Rectangle {
-                Layout.alignment: Qt.AlignHCenter
-                width: 64
-                height: 64
-                radius: 32
-                color: VbTokens.bgElev
-                border.width: 1
-                border.color: VbTokens.stroke
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "+"
-                    font.family: VbTokens.fontBody
-                    font.pixelSize: 32
-                    color: VbTokens.textDim
-                }
-            }
-
-            Text {
-                Layout.alignment: Qt.AlignHCenter
-                text: qsTr("Add a computer")
-                font.family: VbTokens.fontBody
-                font.pixelSize: 18
-                color: VbTokens.textDim
-            }
-        }
-
-        MouseArea {
-            id: addPcMouseArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: addPcDialog.open()
-        }
-
-        // Repaint the dashed border when the highlight state flips (Canvas doesn't auto-bind).
-        onHighlightedChanged: addPcDashedBorder.requestPaint()
     }
 
     ErrorMessageDialog {
@@ -1004,5 +1030,4 @@ CenteredGridView {
         // via the pairingComplete() function
     }
 
-    ScrollBar.vertical: ScrollBar {}
 }

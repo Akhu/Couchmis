@@ -1,96 +1,84 @@
-import QtQuick 2.9
-import QtQuick.Layouts 1.2
+import QtQuick 2.15
+import QtQuick.Layouts 1.15
 import Vibemis.Redesign 1.0
 
-// Persistent gamepad button-hint bar shown at the bottom of every redesigned screen.
-// Feed `hints` as an array of { glyph, label } objects. Glyphs are
-// the controller face buttons (Ⓐ Ⓑ Ⓧ Ⓨ), shoulders (LB/RB rounded key-caps), or ☰. Toggle
-// via VbTokens.showHints. Right-aligned hints can be passed via `hintsRight`.
-Rectangle {
+// Button hints, bottom right of every screen: glyph, then verb in condensed caps.
+// No bar behind them. Three hints at most; the first one is the primary action (full ink),
+// the others are secondary. Actions tied to one element belong next to it, not here.
+//
+// Feed `hints` (and optionally `hintsRight`, appended after them) as arrays of
+//   { btn: "south", label: qsTr("Open"), action: function() { … } }
+// `btn` is a position (south / east / west / north / lb / rb / lt / rt / menu / view / dpad…).
+// The legacy { glyph: "Ⓐ" } form still works (Ⓐ Ⓑ Ⓧ Ⓨ ☰ LB RB).
+// `action` is optional: when given, the hint is clickable with a mouse or a tap.
+Item {
     id: bar
-    property var hints: []          // [{ glyph: "Ⓐ", label: "Connect" }, ...]
-    property var hintsRight: []     // e.g. [{ glyph: "☰", label: "Settings" }]
+    property var hints: []
+    property var hintsRight: []
+    readonly property var allHints: (hints || []).concat(hintsRight || [])
+
+    implicitHeight: VbTokens.footerH
     height: VbTokens.footerH
-    color: VbTokens.bgFooter
     visible: VbTokens.showHints
 
-    // Top divider
-    Rectangle {
-        anchors.top: parent.top; width: parent.width; height: 1
-        color: VbTokens.strokeSoft
+    function positionFor(hint) {
+        if (hint.btn) return hint.btn
+        switch (hint.glyph) {
+        case "Ⓐ": case "A": return "south"
+        case "Ⓑ": case "B": return "east"
+        case "Ⓧ": case "X": return "west"
+        case "Ⓨ": case "Y": return "north"
+        case "☰": return "menu"
+        case "LB": return "lb"
+        case "RB": return "rb"
+        case "LT": return "lt"
+        case "RT": return "rt"
+        default: return "south"
+        }
     }
 
     RowLayout {
-        anchors.fill: parent
-        anchors.leftMargin: 44          // HTML hint bar padding (0 44px)
-        anchors.rightMargin: 44
-        spacing: 36                     // HTML gap between hint items
+        anchors.right: parent.right
+        anchors.rightMargin: VbTokens.safeX
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: VbTokens.px(48)
 
         Repeater {
-            model: bar.hints
-            delegate: VbHintItem { glyph: modelData.glyph; label: modelData.label }
-        }
-        Item { Layout.fillWidth: true }   // push the right group to the edge
-        Repeater {
-            model: bar.hintsRight
-            delegate: VbHintItem { glyph: modelData.glyph; label: modelData.label }
-        }
-    }
+            model: bar.allHints
+            delegate: Item {
+                id: hintItem
+                readonly property bool primary: index === 0
+                implicitWidth: hintRow.implicitWidth
+                implicitHeight: hintRow.implicitHeight
+                Layout.alignment: Qt.AlignVCenter
 
-    // Inline component: one glyph + label pair. Matches the design exactly (dc.html
-    // lines 100-104): face buttons + ☰ render as a 30px circular OUTLINE badge (2px textDim
-    // border) with the bare letter inside (ExtraBold, primary text); LB/RB render as rounded
-    // key-caps. Callers pass the circled-letter unicode (Ⓐ/Ⓑ/Ⓧ/Ⓨ) which is mapped to the bare
-    // letter here so existing hint arrays keep working.
-    component VbHintItem: RowLayout {
-        property string glyph: ""
-        property string label: ""
-        spacing: 11
-        readonly property bool keyCap: glyph === "LB" || glyph === "RB"
-        readonly property string capLetter: glyph === "Ⓐ" ? "A"
-                                          : glyph === "Ⓑ" ? "B"
-                                          : glyph === "Ⓧ" ? "X"
-                                          : glyph === "Ⓨ" ? "Y"
-                                          : glyph   // ☰ or an already-bare glyph
+                Row {
+                    id: hintRow
+                    spacing: VbTokens.px(16)
+                    VbGlyph {
+                        anchors.verticalCenter: parent.verticalCenter
+                        btn: bar.positionFor(modelData)
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData.label
+                        font.family: VbTokens.fontTitle
+                        font.weight: Font.DemiBold
+                        font.capitalization: Font.AllUppercase
+                        font.letterSpacing: VbTokens.typeHint * 0.01
+                        font.pixelSize: VbTokens.typeHint
+                        color: hintItem.primary ? VbTokens.ink : VbTokens.ink2
+                    }
+                }
 
-        // LB / RB rounded key-cap.
-        Rectangle {
-            visible: keyCap
-            implicitWidth: capText.implicitWidth + 16
-            implicitHeight: 26
-            radius: 7
-            color: VbTokens.bgElev2
-            border.width: 1
-            border.color: VbTokens.stroke
-            Text {
-                id: capText; anchors.centerIn: parent; text: glyph
-                font.family: VbTokens.fontBody; font.pixelSize: 13; font.bold: true
-                color: VbTokens.textMute
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.margins: -VbTokens.px(8)
+                    enabled: typeof modelData.action === "function"
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: modelData.action()
+                }
             }
-        }
-        // Circular outline badge for face buttons + ☰.
-        Rectangle {
-            visible: !keyCap
-            implicitWidth: 30
-            implicitHeight: 30
-            radius: 15
-            color: "transparent"
-            border.width: 2
-            border.color: VbTokens.textDim
-            Text {
-                anchors.centerIn: parent
-                text: capLetter
-                font.family: VbTokens.fontBody
-                font.pixelSize: capLetter === "☰" ? 13 : 14
-                font.weight: Font.ExtraBold
-                color: VbTokens.text
-            }
-        }
-        Text {
-            text: label
-            font.family: VbTokens.fontBody
-            font.pixelSize: 16          // HTML hint label size
-            color: VbTokens.textDim
         }
     }
 }
